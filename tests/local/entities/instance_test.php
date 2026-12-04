@@ -224,6 +224,94 @@ final class instance_test extends \advanced_testcase {
     }
 
     /**
+     * A course with two wallet instances, 100 and 70, both open to a user with enough balance.
+     * @return array [user, course, the instance of 100, the instance of 70]
+     */
+    private function create_two_instances_course(): array {
+        global $DB;
+        $wallet = enrol_wallet_plugin::get_plugin();
+        $user = $this->getDataGenerator()->create_user();
+        (new balance_op($user->id))->credit(500);
+        $course = $this->getDataGenerator()->create_course();
+
+        $first = $DB->get_record('enrol', ['courseid' => $course->id, 'enrol' => 'wallet'], '*', MUST_EXIST);
+        $first->cost = 100;
+        $first->customint6 = 1;
+        $DB->update_record('enrol', $first);
+        $wallet->update_status($first, ENROL_INSTANCE_ENABLED);
+        $secondid = $wallet->add_instance($course, ['cost' => 70, 'customint6' => 1, 'status' => ENROL_INSTANCE_ENABLED]);
+
+        $this->setUser($user);
+        return [$user, $course, $DB->get_record('enrol', ['id' => $first->id]), $DB->get_record('enrol', ['id' => $secondid])];
+    }
+
+    /**
+     * The cheaper of two instances open to the user is a discount, in percent of the dearer one.
+     * @covers ::has_discount
+     * @covers ::get_rounded_discount
+     * @covers ::get_the_cheapest_instance_id
+     */
+    public function test_discount_between_instances(): void {
+        $this->resetAfterTest();
+        [$user, , $first, $second] = $this->create_two_instances_course();
+
+        $dear = new instance($first, $user->id);
+        $cheap = new instance($second, $user->id);
+        $this->assertFalse($dear->has_discount());
+        $this->assertSame(0, $dear->get_rounded_discount());
+        $this->assertTrue($cheap->has_discount());
+        $this->assertSame(30, $cheap->get_rounded_discount(), '30 off 100, not 30 off 70.');
+        $this->assertEquals($second->id, $dear->get_the_cheapest_instance_id());
+    }
+
+    /**
+     * The enrolment is checked per instance: once enrolled in one, it leaves the list, the others stay open.
+     * @covers ::has_discount
+     * @covers ::get_rounded_discount
+     * @covers ::get_the_cheapest_instance_id
+     */
+    public function test_discount_when_enrolled_already(): void {
+        $this->resetAfterTest();
+        [$user, , $first, $second] = $this->create_two_instances_course();
+        $this->assertTrue(enrol_wallet_plugin::get_plugin()->enrol_self($second, $user));
+
+        $cheap = new instance($second, $user->id);
+        $this->assertSame([(int)$first->id => 100.0], $cheap->get_all_costs());
+        $this->assertTrue($cheap->has_discount(), 'Still cheaper than the open instance.');
+        $this->assertSame(30, $cheap->get_rounded_discount());
+        $this->assertEquals($first->id, $cheap->get_the_cheapest_instance_id());
+
+        // Enrolled in both: nothing is open, no failure and no discount.
+        $this->assertTrue(enrol_wallet_plugin::get_plugin()->enrol_self($first, $user));
+        $dear = new instance($first, $user->id);
+        $this->assertSame([], $dear->get_all_costs());
+        $this->assertFalse($dear->has_discount());
+        $this->assertSame(0, $dear->get_rounded_discount());
+        $this->assertNull($dear->get_the_cheapest_instance_id());
+    }
+
+    /**
+     * A free course has no discount.
+     * @covers ::has_discount
+     * @covers ::get_rounded_discount
+     */
+    public function test_free_course_has_no_discount(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $user = $this->getDataGenerator()->create_user();
+        $course = $this->getDataGenerator()->create_course();
+        $instance = $DB->get_record('enrol', ['courseid' => $course->id, 'enrol' => 'wallet'], '*', MUST_EXIST);
+        $instance->cost = 0;
+        $instance->customint6 = 1;
+        $DB->update_record('enrol', $instance);
+        $this->setUser($user);
+
+        $free = new instance($instance, $user->id);
+        $this->assertFalse($free->has_discount());
+        $this->assertSame(0, $free->get_rounded_discount());
+    }
+
+    /**
      * Testing discounts after first and second repurchase.
      * @covers ::get_cost_after_discount
      */

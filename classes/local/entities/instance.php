@@ -528,17 +528,29 @@ class instance extends entity implements \IteratorAggregate {
             return false;
         }
 
-        if ($costafter < $this->instance->cost || $costafter === 0.0) {
-            return true;
+        return $costafter < $this->get_reference_cost($costafter);
+    }
+
+    /**
+     * The price a cost after discount is a discount from.
+     *
+     * The cost of this instance when its own discounts lower it. Else the highest cost of the wallet instances of the course
+     * open to the user: an instance cheaper than another one the user may choose is a discount too. A free course has no
+     * discount, and with no other open instance (the user is enrolled already, say) only the cost of this one counts.
+     *
+     * @param  float $costafter the cost of this instance after discount
+     * @return float
+     */
+    private function get_reference_cost(float $costafter): float {
+        $cost = (float)$this->instance->cost;
+
+        if ($costafter < $cost) {
+            return $cost;
         }
 
         $costs = $this->get_all_costs();
 
-        if ($costafter < max($costs)) {
-            return true;
-        }
-
-        return false;
+        return empty($costs) ? $cost : max($cost, (float)max($costs));
     }
 
     /**
@@ -553,19 +565,12 @@ class instance extends entity implements \IteratorAggregate {
             return 0;
         }
 
-        if ($costafter === 0.0) {
-            return 100;
-        }
+        // In percent of the price it is a discount from, not of the cost of this instance.
+        $reference = $this->get_reference_cost($costafter);
+        $difference = $reference - $costafter;
 
-        $difference = $this->instance->cost - $costafter;
-
-        if ($difference <= 0) {
-            $costs = $this->get_all_costs();
-            $difference = max($costs) - $costafter;
-        }
-
-        if ($difference > 0) {
-            return (int)($difference / $this->instance->cost * 100);
+        if ($reference > 0 && $difference > 0) {
+            return (int)($difference / $reference * 100);
         }
 
         return 0;
@@ -577,7 +582,7 @@ class instance extends entity implements \IteratorAggregate {
      */
     public function get_all_discounts(): array {
         global $DB;
-        $instances = $DB->get_records('enrol', ['courseid' => $this->courseid]);
+        $instances = $DB->get_records('enrol', ['courseid' => $this->courseid, 'enrol' => 'wallet']);
         $discounts = [];
 
         foreach ($instances as $instance) {
@@ -589,12 +594,13 @@ class instance extends entity implements \IteratorAggregate {
     }
 
     /**
-     * Return an array of costs of non restricted instances keyed with the instance id;.
-     * @return array
+     * Return the costs after discount of the wallet instances of the course the user may enrol in (or could, with more
+     * balance), keyed with the instance id. Empty when the user can enrol in none, when enrolled already for example.
+     * @return float[]
      */
     public function get_all_costs(): array {
         global $DB;
-        $instances = $DB->get_records('enrol', ['courseid' => $this->courseid]);
+        $instances = $DB->get_records('enrol', ['courseid' => $this->courseid, 'enrol' => 'wallet']);
         $costs = [];
 
         foreach ($instances as $instance) {
@@ -602,8 +608,9 @@ class instance extends entity implements \IteratorAggregate {
             $cost = $wallet->get_cost_after_discount($this->userid, $instance);
             $enrolstat = $wallet->can_self_enrol($instance);
 
-            if (in_array($enrolstat, [true, wallet::INSUFFICIENT_BALANCE, wallet::INSUFFICIENT_BALANCE_DISCOUNTED], true)) {
-                $costs[$instance->id] = $cost;
+            if ($cost !== null
+                    && in_array($enrolstat, [true, wallet::INSUFFICIENT_BALANCE, wallet::INSUFFICIENT_BALANCE_DISCOUNTED], true)) {
+                $costs[$instance->id] = (float)$cost;
             }
         }
 
@@ -612,10 +619,15 @@ class instance extends entity implements \IteratorAggregate {
 
     /**
      * Return the id of cheapest instance in this course.
-     * @return int|null
+     * @return int|null null when the user can enrol in no instance
      */
     public function get_the_cheapest_instance_id(): ?int {
         $costs = $this->get_all_costs();
+
+        if (empty($costs)) {
+            return null;
+        }
+
         $min = min($costs);
 
         foreach ($costs as $id => $cost) {
