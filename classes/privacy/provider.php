@@ -74,6 +74,13 @@ class provider implements
             'descripe'  => 'privacy:metadata:enrol_wallet_transactions:description',
         ], 'privacy:metadata:enrol_wallet_transactions');
 
+        $collection->add_database_table('enrol_wallet_tx_parts', [
+            'userid'        => 'privacy:metadata:enrol_wallet_tx_parts:userid',
+            'refundable'    => 'privacy:metadata:enrol_wallet_tx_parts:refundable',
+            'nonrefundable' => 'privacy:metadata:enrol_wallet_tx_parts:nonrefundable',
+            'free'          => 'privacy:metadata:enrol_wallet_tx_parts:free',
+        ], 'privacy:metadata:enrol_wallet_tx_parts');
+
         $collection->add_database_table('enrol_wallet_coupons_usage', [
             'userid'     => 'privacy:metadata:enrol_wallet_coupons_usage:userid',
             'instanceid' => 'privacy:metadata:enrol_wallet_coupons_usage:instanceid',

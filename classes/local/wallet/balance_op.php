@@ -53,6 +53,11 @@ class balance_op extends balance {
     private const CREDIT = 'credit';
 
     /**
+     * The table of the money types taken by the debits and given back by the refunds.
+     */
+    public const PARTS_TABLE = 'enrol_wallet_tx_parts';
+
+    /**
      * The operation done manually by user.
      */
     public const USER = 'user';
@@ -407,6 +412,9 @@ class balance_op extends balance {
                 throw new negative_balance($before, $amount);
             }
 
+            // The balances before the cut: the money types taken are kept with the transaction, for the refunds.
+            $snapshot = $this->snapshot();
+
             $remain = $amount;
 
             if (!$this->catenabled) {
@@ -462,6 +470,10 @@ class balance_op extends balance {
         ];
 
         $this->transactionid = $DB->insert_record('enrol_wallet_transactions', $recorddata);
+
+        if (isset($snapshot)) {
+            $this->save_debit_parts($snapshot);
+        }
 
         notifications::transaction_notify($recorddata);
 
@@ -1102,6 +1114,7 @@ class balance_op extends balance {
         if (!$this->debit($debit, self::USER, $receiver->id)) {
             return $unknownerror;
         }
+        $debitid = (int)$this->transactionid;
 
         $this->get_free_cut();
         // Credit the receiver.
@@ -1121,12 +1134,273 @@ class balance_op extends balance {
         }
 
         if (!$done) {
-            $this->credit($debit, self::C_ROLLBACK);
+            // Give the sender back the money as it was taken, else (no record of it) as before.
+            $this->restore($debit, self::C_ROLLBACK, 0, $debitid) ?? $this->credit($debit, self::C_ROLLBACK);
 
             return $unknownerror;
         }
 
         return $desc;
+    }
+
+    /**
+     * The balances of the user, by money type: the main balance (key 0) and each category balance.
+     * The free gift is a part of the non refundable balance.
+     *
+     * @return array[] catid => ['refundable' => float, 'nonrefundable' => float, 'free' => float]
+     */
+    protected function snapshot(): array {
+        $this->check();
+        $snapshot = [0 => [
+            'refundable'    => (float)$this->details->refundable,
+            'nonrefundable' => (float)$this->details->nonrefundable,
+            'free'          => (float)$this->details->freegift,
+        ]];
+        foreach ($this->details->catbalance as $catid => $cat) {
+            $snapshot[(int)$catid] = [
+                'refundable'    => (float)$cat->refundable,
+                'nonrefundable' => (float)$cat->nonrefundable,
+                'free'          => (float)$cat->free,
+            ];
+        }
+        return $snapshot;
+    }
+
+    /**
+     * Keep the money types the last debit took from each balance: compared with the balances before it.
+     *
+     * Of the non refundable money taken, the gift is apart (free); what was taken beyond the balance (a negative
+     * balance allowed) is borrowed.
+     *
+     * @param array[] $before the balances before the debit, {@see self::snapshot()}
+     */
+    protected function save_debit_parts(array $before): void {
+        global $DB;
+        $after = $this->snapshot();
+        $empty = ['refundable' => 0.0, 'nonrefundable' => 0.0, 'free' => 0.0];
+        foreach (array_keys($before + $after) as $catid) {
+            $old = $before[$catid] ?? $empty;
+            $new = $after[$catid] ?? $empty;
+            $borrowed = max(0, -$new['refundable']) - max(0, -$old['refundable']);
+            $free = $old['free'] - $new['free'];
+            $parts = [
+                'refundable'    => round($old['refundable'] - $new['refundable'] - $borrowed, 5),
+                'nonrefundable' => round($old['nonrefundable'] - $new['nonrefundable'] - $free, 5),
+                'free'          => round($free, 5),
+                'borrowed'      => round($borrowed, 5),
+            ];
+            if (max(array_map('abs', $parts)) < 0.00001) {
+                continue;
+            }
+            $DB->insert_record(self::PARTS_TABLE, $parts + [
+                'transactionid' => $this->transactionid,
+                'relatedid'     => 0,
+                'userid'        => $this->userid,
+                'catid'         => $catid,
+                'timecreated'   => timedate::time(),
+            ]);
+        }
+    }
+
+    /**
+     * The money a debit took that was not given back yet, by balance and money type.
+     *
+     * @param  int $debitid the debit transaction
+     * @return array[] catid => ['refundable', 'nonrefundable', 'free', 'borrowed']
+     */
+    public static function get_unrefunded_parts(int $debitid): array {
+        global $DB;
+        $remaining = [];
+        $fields = ['refundable', 'nonrefundable', 'free', 'borrowed'];
+        $records = $DB->get_records_select(self::PARTS_TABLE, 'transactionid = :debit OR relatedid = :related',
+            ['debit' => $debitid, 'related' => $debitid], 'id ASC');
+        foreach ($records as $record) {
+            // The parts of the debit, less the parts the refunds of it gave back.
+            $sign = (int)$record->relatedid === $debitid ? -1 : 1;
+            $catid = (int)$record->catid;
+            $remaining[$catid] ??= array_fill_keys($fields, 0.0);
+            foreach ($fields as $field) {
+                $remaining[$catid][$field] += $sign * (float)$record->$field;
+            }
+        }
+        foreach ($remaining as $catid => $parts) {
+            $remaining[$catid] = array_map(fn($value) => max(0, round($value, 5)), $parts);
+        }
+        return $remaining;
+    }
+
+    /**
+     * Give back (a part of) a debit as the money it took: the refundable money as refundable, the non refundable as non
+     * refundable, the gift as gift, each in the balance (main or category) it came from.
+     *
+     * A part of the debit is given back in the same ratio from each money type: a refund of 80 of a payment of 100 made
+     * of 60 refundable and 40 gift gives back 48 refundable and 32 gift. What was given back already by an earlier
+     * refund of the same debit is not given again; more than the rest of the debit is given as gift (as before).
+     *
+     * The refundable money given back becomes non refundable at the end of the refund period counted from the debit
+     * (not from the refund): given back after the period, it is non refundable at once.
+     *
+     * No event, no conditional discount: a refund is not a top-up.
+     *
+     * @param  float  $amount  the amount to give back
+     * @param  string $by      the reason, C_UNENROL or C_ROLLBACK
+     * @param  int    $thingid the enrol instance (0 for a transfer)
+     * @param  int    $debitid the debit given back
+     * @param  string $desc
+     * @return bool|null null when the debit has no record of its money types (older than this feature, or a balance
+     *                   kept in WordPress): the caller gives the amount back as before
+     */
+    public function restore(float $amount, string $by, int $thingid, int $debitid, string $desc = ''): ?bool {
+        global $DB;
+        negative_amount::check($amount);
+
+        $debit = $this->source == self::MOODLE ? $DB->get_record('enrol_wallet_transactions',
+            ['id' => $debitid, 'userid' => $this->userid, 'type' => self::DEBIT]) : false;
+        $remaining = $debit ? self::get_unrefunded_parts($debitid) : [];
+        $total = 0.0;
+        foreach ($remaining as $parts) {
+            $total += array_sum($parts);
+        }
+        if ($amount < 0.00001 || $total < 0.00001) {
+            return null;
+        }
+
+        // In the same ratio from each money type; the rounding difference goes to the largest part.
+        $ratio = min(1, $amount / $total);
+        $given = [];
+        $largest = null;
+        foreach ($remaining as $catid => $parts) {
+            foreach ($parts as $type => $value) {
+                $given[$catid][$type] = round($value * $ratio, 5);
+                if ($largest === null || $value > $remaining[$largest[0]][$largest[1]]) {
+                    $largest = [$catid, $type];
+                }
+            }
+        }
+        $sum = array_sum(array_map('array_sum', $given));
+        $target = round(min($amount, $total), 5);
+        $given[$largest[0]][$largest[1]] = round($given[$largest[0]][$largest[1]] + $target - $sum, 5);
+        $excess = round($amount - $target, 5);
+
+        // The refundable money keeps the refund period of the payment.
+        $config = config::make();
+        $period = (int)$config->refundperiod;
+        $deadline = empty($period) ? 0 : (int)$debit->timecreated + $period;
+        $keeprefundable = !empty($config->enablerefund) && (empty($period) || $deadline > timedate::time());
+
+        $before = new balance($this->userid, (int)$debit->category);
+        $balbefore = $before->get_valid_balance();
+
+        $this->check();
+        $catid = (int)$debit->category;
+        if ($excess > 0) {
+            $given[$catid]['free'] = ($given[$catid]['free'] ?? 0) + $excess;
+        }
+        $requeue = [];
+        foreach ($given as $bucket => $parts) {
+            $refundable = ($parts['refundable'] ?? 0) + ($parts['borrowed'] ?? 0);
+            $nonrefundable = $parts['nonrefundable'] ?? 0;
+            if (!$keeprefundable) {
+                // The refund period of the payment is over: its refundable money comes back non refundable.
+                $nonrefundable += $parts['refundable'] ?? 0;
+                $refundable = $parts['borrowed'] ?? 0;
+            } else if (!empty($parts['refundable']) && !empty($period)) {
+                $requeue[$bucket] = $parts['refundable'];
+            }
+            $free = $parts['free'] ?? 0;
+            $this->add_parts((int)$bucket, $refundable, $nonrefundable, $free);
+        }
+        $this->update();
+        $this->reset();
+
+        $after = new balance($this->userid, $catid);
+        $recorddata = [
+            'userid'      => $this->userid,
+            'type'        => self::CREDIT,
+            'amount'      => $amount,
+            'balbefore'   => $balbefore,
+            'balance'     => $after->get_valid_balance(),
+            'norefund'    => $after->get_valid_nonrefundable(),
+            'category'    => $catid,
+            'opby'        => $by,
+            'thingid'     => $thingid,
+            'descripe'    => $desc,
+            'timecreated' => timedate::time(),
+        ];
+        $this->transactionid = $DB->insert_record('enrol_wallet_transactions', $recorddata);
+        $this->amount = $amount;
+
+        foreach ($given as $bucket => $parts) {
+            $DB->insert_record(self::PARTS_TABLE, [
+                'transactionid' => $this->transactionid,
+                'relatedid'     => $debitid,
+                'userid'        => $this->userid,
+                'catid'         => (int)$bucket,
+                'refundable'    => $parts['refundable'] ?? 0,
+                'nonrefundable' => $parts['nonrefundable'] ?? 0,
+                'free'          => $parts['free'] ?? 0,
+                'borrowed'      => $parts['borrowed'] ?? 0,
+                'timecreated'   => timedate::time(),
+            ]);
+        }
+
+        foreach ($requeue as $bucket => $refundable) {
+            $this->queue_refund_transformation($refundable, (int)$bucket, $deadline);
+        }
+
+        notifications::transaction_notify($recorddata);
+
+        return true;
+    }
+
+    /**
+     * Add money of each type to a balance: a category balance (when the category balances are enabled and the category
+     * exists), else the main balance.
+     *
+     * @param int   $catid         0 for the main balance
+     * @param float $refundable
+     * @param float $nonrefundable the non refundable money, the gift excluded
+     * @param float $free          the gift
+     */
+    private function add_parts(int $catid, float $refundable, float $nonrefundable, float $free): void {
+        $catop = null;
+        if ($catid && $this->catenabled && \core_course_category::get($catid, IGNORE_MISSING, true)) {
+            $catop = new catop($catid, $this->details);
+        }
+        foreach ([[$refundable, true, false], [$nonrefundable, false, false], [$free, false, true]] as [$value, $isrefund, $isfree]) {
+            if ($value < 0.00001) {
+                continue;
+            }
+            if ($catop) {
+                $catop->add($value, $isrefund, $isfree);
+            } else {
+                $this->add_to_main($value, $isrefund, $isfree);
+            }
+        }
+        if ($catop) {
+            $this->details->catbalance = $catop->details;
+        }
+    }
+
+    /**
+     * Queue the transformation of refundable money given back by a refund to non refundable at a given time.
+     * Only the debits after the refund transaction use it up (the refunded debit used up the money it was paid with).
+     *
+     * @param float $amount
+     * @param int   $catid
+     * @param int   $runtime
+     */
+    private function queue_refund_transformation(float $amount, int $catid, int $runtime): void {
+        $task = new turn_non_refundable();
+        $task->set_custom_data([
+            'id'      => $this->transactionid,
+            'userid'  => $this->userid,
+            'amount'  => $amount,
+            'catid'   => $catid,
+            'afterid' => $this->transactionid,
+        ]);
+        $task->set_next_run_time($runtime);
+        \core\task\manager::queue_adhoc_task($task);
     }
 
     /**

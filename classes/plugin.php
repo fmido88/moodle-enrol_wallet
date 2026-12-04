@@ -344,7 +344,15 @@ class enrol_wallet_plugin extends enrol_plugin {
         ];
         $desc = get_string('refunduponunenrol_desc', 'enrol_wallet', $a);
         $op = new balance_op($userid);
-        $op->credit($credit, balance_op::C_UNENROL, $instance->id, $desc, false, false);
+
+        // Given back as it was paid (refundable, non refundable, gift); a payment without that record, as a gift.
+        $debitid = (int)$DB->get_field_sql("SELECT MAX(id) FROM {enrol_wallet_transactions}
+                                             WHERE userid = :userid AND type = 'debit' AND opby = :opby AND thingid = :instanceid",
+            ['userid' => $userid, 'opby' => balance_op::D_ENROL_INSTANCE, 'instanceid' => $instance->id]);
+        $restored = $debitid ? $op->restore($credit, balance_op::C_UNENROL, $instance->id, $debitid, $desc) : null;
+        if ($restored === null) {
+            $op->credit($credit, balance_op::C_UNENROL, $instance->id, $desc, false, false);
+        }
 
         return parent::unenrol_user($instance, $userid);
     }

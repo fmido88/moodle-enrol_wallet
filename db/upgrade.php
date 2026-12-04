@@ -606,5 +606,30 @@ function xmldb_enrol_wallet_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026042300, 'enrol', 'wallet');
     }
 
+    if ($oldversion < 2026120400) {
+        // The money types a debit takes and a refund gives back: the refunds give back the money as it was paid.
+        $table = new xmldb_table('enrol_wallet_tx_parts');
+        $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+        $table->add_field('transactionid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('relatedid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('userid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('catid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('refundable', XMLDB_TYPE_NUMBER, '25, 5', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('nonrefundable', XMLDB_TYPE_NUMBER, '25, 5', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('free', XMLDB_TYPE_NUMBER, '25, 5', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('borrowed', XMLDB_TYPE_NUMBER, '25, 5', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $table->add_key('transactionid', XMLDB_KEY_FOREIGN, ['transactionid'], 'enrol_wallet_transactions', ['id']);
+        $table->add_key('userid', XMLDB_KEY_FOREIGN, ['userid'], 'user', ['id']);
+        $table->add_index('relatedid', XMLDB_INDEX_NOTUNIQUE, ['relatedid']);
+        if (!$dbman->table_exists($table)) {
+            $dbman->create_table($table);
+        }
+
+        // Wallet savepoint reached.
+        upgrade_plugin_savepoint(true, 2026120400, 'enrol', 'wallet');
+    }
+
     return true;
 }

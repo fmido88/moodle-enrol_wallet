@@ -176,5 +176,27 @@
         <KEY NAME="cohortid" TYPE="foreign" FIELDS="cohortid" REFTABLE="cohort" REFFIELDS="id"/>
       </KEYS>
     </TABLE>
+    <TABLE NAME="enrol_wallet_tx_parts" COMMENT="The money types a debit took from each balance, and a refund gave back">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="transactionid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="The debit, or the refund"/>
+        <FIELD NAME="relatedid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="For a refund: the debit it gives back, 0 for a debit"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="catid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="The category balance, 0 for the main balance"/>
+        <FIELD NAME="refundable" TYPE="number" LENGTH="25" NOTNULL="true" DEFAULT="0" SEQUENCE="false" DECIMALS="5" COMMENT="Refundable money"/>
+        <FIELD NAME="nonrefundable" TYPE="number" LENGTH="25" NOTNULL="true" DEFAULT="0" SEQUENCE="false" DECIMALS="5" COMMENT="Non refundable money, the gift excluded"/>
+        <FIELD NAME="free" TYPE="number" LENGTH="25" NOTNULL="true" DEFAULT="0" SEQUENCE="false" DECIMALS="5" COMMENT="Free gift"/>
+        <FIELD NAME="borrowed" TYPE="number" LENGTH="25" NOTNULL="true" DEFAULT="0" SEQUENCE="false" DECIMALS="5" COMMENT="Taken beyond the balance (negative balance)"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="transactionid" TYPE="foreign" FIELDS="transactionid" REFTABLE="enrol_wallet_transactions" REFFIELDS="id"/>
+        <KEY NAME="userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="relatedid" UNIQUE="false" FIELDS="relatedid"/>
+      </INDEXES>
+    </TABLE>
   </TABLES>
 </XMLDB>

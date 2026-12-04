@@ -153,6 +153,12 @@ class turn_non_refundable extends \core\task\adhoc_task {
             'checktime' => timedate::time() - $period,
         ];
 
+        if (!empty($data->afterid)) {
+            // Money given back by a refund: only the debits after the refund use it up.
+            $where .= ' AND id > :afterid';
+            $params['afterid'] = (int)$data->afterid;
+        }
+
         if (!empty($this->catid)) {
             $where .= ' AND category = :catid';
             $params['catid'] = $this->catid;
