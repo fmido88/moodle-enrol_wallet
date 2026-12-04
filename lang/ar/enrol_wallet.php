@@ -295,6 +295,7 @@ $string['enrolcoupondisabled'] = 'كوبونات الدخول المباشر ل�
 $string['enrolenddate'] = 'تاريخ الانتهاء';
 $string['enrolenddate_help'] = 'إذا تم تمكينه، فيمكن للمستخدمين تسجيل أنفسهم حتى هذا التاريخ فقط.';
 $string['enrolenddaterror'] = 'لا يمكن أن يكون تاريخ انتهاء التسجيل أقدم من تاريخ البدء';
+$string['enrolfailed'] = 'تعذر إتمام التسجيل، ولم يتم خصم أي مبلغ. يرجى المحاولة مرة أخرى، والتواصل مع الدعم إذا استمرت المشكلة.';
 $string['enrollmentupdated'] = 'تم تحديث التسجيل (التسجيلات)';
 $string['enrolme'] = 'سجلني';
 $string['enrolpage_viewed_desc'] = 'المستخدم برقم تعريفي {$a->userid} قد شاهد صفحة الدخول للمقرر ذو الرقم التعريفي id {$a->courseid}.';

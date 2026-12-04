@@ -433,24 +433,27 @@ class enrol_wallet_plugin extends enrol_plugin {
 
         $charge = $charge && ($costafter >= 0.01);
 
-        if ($charge) {
-            $canborrow = enrol_wallet_is_borrow_eligible($user->id);
-            $balancebefore = $op->get_valid_balance();
-
-            // Deduct fees from user's account.
-            if (!$op->debit($costafter, balance_op::D_ENROL_INSTANCE, $instance->id, '', $canborrow)) {
-                $e = new moodle_exception('cannotdeductbalance', 'enrol_wallet');
-                $op->fallback($e);
-
-                return false;
-            }
-        }
+        // A balance kept in WordPress is out of the database transaction below: what was taken there is given back.
+        $source = config::make()->walletsource;
+        $wordpress = $charge && !\in_array($source, [null, false], true) && (int)$source === balance::WP;
+        $balancebefore = $wordpress ? $op->get_main_balance() : 0;
 
         $timestart = timedate::time();
         $timeend = ($instance->enrolperiod) ? $timestart + $instance->enrolperiod : 0;
 
-        // Some times the user get deducted but not enrolled, so we try the while loop to make sure that the user enrolled.
+        // The charge and the enrolment are done together or not at all. A failure in any of them, or in the code observing
+        // them (an \Error too), cancels both: the student is never charged without being enrolled, nor enrolled for free.
+        $transaction = $DB->start_delegated_transaction();
         try {
+            if ($charge) {
+                $canborrow = enrol_wallet_is_borrow_eligible($user->id);
+
+                // Deduct fees from user's account.
+                if (!$op->debit($costafter, balance_op::D_ENROL_INSTANCE, $instance->id, '', $canborrow)) {
+                    $op->fallback(new moodle_exception('cannotdeductbalance', 'enrol_wallet'));
+                }
+            }
+
             $conditions = [
                 'userid'    => $user->id,
                 'enrolid'   => $instance->id,
@@ -459,13 +462,26 @@ class enrol_wallet_plugin extends enrol_plugin {
                 'status'    => ENROL_USER_ACTIVE,
             ];
 
+            // Some times the user is not enrolled at the first attempt: a few more attempts, never an endless loop.
+            $attempts = 0;
             do {
+                if (++$attempts > 3) {
+                    throw new moodle_exception('enrolfailed', 'enrol_wallet');
+                }
                 $this->enrol_user($instance, $user->id, $instance->roleid, $timestart, $timeend, null, true);
             } while (!$DB->record_exists('user_enrolments', $conditions));
+
+            $transaction->allow_commit();
         } catch (\Throwable $e) {
-            // Rollback the transaction in case of error.
-            if ($charge) {
-                $op->credit($costafter, balance_op::C_ROLLBACK, $instance->id, 'Refund due to error', false, false);
+            try {
+                $transaction->rollback($e);
+            } catch (\Throwable $rethrown) {
+                // The rollback throws the error again: it is thrown below, after the refund.
+                unset($rethrown);
+            }
+
+            if ($wordpress) {
+                $this->refund_wordpress_debit($user->id, $balancebefore, $costafter, $instance->id);
             }
 
             throw $e;
@@ -495,6 +511,24 @@ class enrol_wallet_plugin extends enrol_plugin {
         }
 
         return true;
+    }
+
+    /**
+     * Give back a debit of a failed enrolment from a balance kept in WordPress.
+     *
+     * Only what was really taken, read from the balance itself: the debit may have failed before, or after, reaching it.
+     *
+     * @param int   $userid
+     * @param float $balancebefore the balance before the enrolment
+     * @param float $cost          the cost of the enrolment, the most that can be given back
+     * @param int   $instanceid
+     */
+    private function refund_wordpress_debit(int $userid, float $balancebefore, float $cost, int $instanceid): void {
+        $op = new balance_op($userid);
+        $taken = round(min($cost, $balancebefore - $op->get_main_balance()), 2);
+        if ($taken >= 0.01) {
+            $op->credit($taken, balance_op::C_ROLLBACK, $instanceid, 'Refund due to error', false, false);
+        }
     }
 
     /**

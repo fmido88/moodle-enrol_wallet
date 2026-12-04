@@ -333,6 +333,7 @@ $string['enrolcoupon'] = 'Enrol coupon';
 $string['enrolenddate'] = 'End date';
 $string['enrolenddate_help'] = 'If enabled, users can enrol themselves until this date only.';
 $string['enrolenddaterror'] = 'Enrolment end date cannot be earlier than start date';
+$string['enrolfailed'] = 'The enrolment could not be completed, and nothing was charged. Please try again, and contact the site support if the problem persists.';
 $string['enrollmentupdated'] = 'enrollment(s) has been updated';
 $string['enrolme'] = 'Enrol me';
 $string['enrolpage_viewed_desc'] = 'The user with id {$a->userid} has viewed the enrol page of the course of id {$a->courseid}.';

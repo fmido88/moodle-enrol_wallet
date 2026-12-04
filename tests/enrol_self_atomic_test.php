@@ -1,0 +1,132 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace enrol_wallet;
+
+use enrol_wallet\local\wallet\balance;
+use enrol_wallet\local\wallet\balance_op;
+use enrol_wallet_plugin;
+
+/**
+ * The charge and the enrolment of a self enrolment are done together or not at all.
+ *
+ * @package    enrol_wallet
+ * @category   test
+ * @copyright  2026 Mohammad Farouk <phun.for.physics@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+#[\PHPUnit\Framework\Attributes\CoversClass(enrol_wallet_plugin::class)]
+final class enrol_self_atomic_test extends \advanced_testcase {
+    /**
+     * Throw a PHP error, as a broken observer does: the event manager does not catch the errors (only the exceptions).
+     * @param \core\event\base $event
+     */
+    public static function broken_observer(\core\event\base $event): void {
+        throw new \Error('Broken observer of ' . $event->eventname);
+    }
+
+    /**
+     * The reset after a test keeps the replaced observers once (reloadaftertest): reset here too,
+     * so the broken observer of a test does not break the setup of the next one.
+     */
+    protected function tearDown(): void {
+        \core\event\manager::phpunit_reset();
+        parent::tearDown();
+    }
+
+    /**
+     * A course with a wallet instance costing 80, and a student with 200 in the wallet.
+     * @return array [instance, student, course context]
+     */
+    private function setup_course(): array {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $instance = $DB->get_record('enrol', ['courseid' => $course->id, 'enrol' => 'wallet'], '*', MUST_EXIST);
+        $instance->customint6 = 1;
+        $instance->cost = 80;
+        $DB->update_record('enrol', $instance);
+        enrol_wallet_plugin::get_plugin()->update_status($instance, ENROL_INSTANCE_ENABLED);
+
+        $student = $this->getDataGenerator()->create_user();
+        (new balance_op($student->id))->credit(200);
+        $this->setUser($student);
+        return [$instance, $student, \context_course::instance($course->id)];
+    }
+
+    /**
+     * Check that nothing happened: the student is not charged and not enrolled.
+     * @param \stdClass $student
+     * @param \context_course $context
+     */
+    private function assert_nothing_happened(\stdClass $student, \context_course $context): void {
+        global $DB;
+        $this->assertFalse(is_enrolled($context, $student));
+        $this->assertEquals(200, (new balance($student->id))->get_valid_balance());
+        $this->assertFalse($DB->record_exists('enrol_wallet_transactions', ['userid' => $student->id, 'type' => 'debit']));
+    }
+
+    /**
+     * An error in an observer of the debit: the student was charged and not enrolled, now neither.
+     */
+    public function test_error_while_charging(): void {
+        [$instance, $student, $context] = $this->setup_course();
+        \core\event\manager::phpunit_replace_observers([[
+            'eventname' => '\enrol_wallet\event\transactions_triggered',
+            'callback' => self::class . '::broken_observer',
+        ]]);
+
+        try {
+            enrol_wallet_plugin::get_plugin()->enrol_self($instance, $student);
+            $this->fail('The error of the observer is thrown.');
+        } catch (\Error $e) {
+            $this->assertStringContainsString('Broken observer', $e->getMessage());
+        }
+        $this->assert_nothing_happened($student, $context);
+    }
+
+    /**
+     * An error in an observer of the enrolment: the student is not enrolled, and not charged.
+     */
+    public function test_error_while_enrolling(): void {
+        [$instance, $student, $context] = $this->setup_course();
+        \core\event\manager::phpunit_replace_observers([[
+            'eventname' => '\core\event\user_enrolment_created',
+            'callback' => self::class . '::broken_observer',
+        ]]);
+
+        try {
+            enrol_wallet_plugin::get_plugin()->enrol_self($instance, $student);
+            $this->fail('The error of the observer is thrown.');
+        } catch (\Error $e) {
+            $this->assertStringContainsString('Broken observer', $e->getMessage());
+        }
+        $this->assert_nothing_happened($student, $context);
+    }
+
+    /**
+     * Without errors: enrolled and charged once.
+     */
+    public function test_enrolled_and_charged(): void {
+        global $DB;
+        [$instance, $student, $context] = $this->setup_course();
+
+        $this->assertTrue(enrol_wallet_plugin::get_plugin()->enrol_self($instance, $student));
+        $this->assertTrue(is_enrolled($context, $student));
+        $this->assertEquals(120, (new balance($student->id))->get_valid_balance());
+        $this->assertEquals(1, $DB->count_records('enrol_wallet_transactions', ['userid' => $student->id, 'type' => 'debit']));
+    }
+}
