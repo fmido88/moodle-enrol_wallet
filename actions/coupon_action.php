@@ -45,7 +45,15 @@ $data = [
 $url = actions::APPLY_COUPON->url($data);
 $PAGE->set_url($url);
 
-$form = new applycoupon_form();
+$instance = new stdClass;
+$instance->id = $data['instanceid'];
+$instance->instanceid = $data['instanceid'];
+$instance->cmid = $data['cmid'];
+$instance->sectionid = $data['sectionid'];
+$instance->courseid = $data['courseid'];
+$instance->url = $data['url'];
+
+$form = new applycoupon_form(customdata: (object)['instance' => $instance]);
 $redirect = $form->process_coupon_data($data);
 
 if (!PHPUNIT_TEST) {

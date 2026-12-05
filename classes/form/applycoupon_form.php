@@ -83,7 +83,7 @@ class applycoupon_form extends \moodleform {
         }
         $coupon = coupons::check_discount_coupon();
         $coupongroup = [];
-        $cancel = optional_param('cancel', false, PARAM_BOOL);
+        $cancel = $this->optional_param('cancel', false, PARAM_BOOL);
 
         $validate = false; // Validation for percentage discount coupons only.
 

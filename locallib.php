@@ -136,7 +136,15 @@ function enrol_wallet_display_transaction_results($params = []) {
  */
 #[Deprecated()]
 function enrol_wallet_process_coupon_data($data = null) {
-    $form = new applycoupon_form();
+    $instance = new stdClass;
+    $instance->id = $data['instanceid'];
+    $instance->instanceid = $data['instanceid'];
+    $instance->cmid = $data['cmid'];
+    $instance->sectionid = $data['sectionid'];
+    $instance->courseid = $data['courseid'];
+    $instance->url = $data['url'];
+
+    $form = new applycoupon_form(customdata: (object)['instance' => $instance]);
 
     return $form->process_coupon_data($data);
 }
