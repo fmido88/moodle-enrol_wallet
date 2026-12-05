@@ -631,5 +631,13 @@ function xmldb_enrol_wallet_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026120400, 'enrol', 'wallet');
     }
 
+    if ($oldversion < 2026120500) {
+        // Remove deleted courses, cohorts, activities and grade items from the restrictions.
+        \enrol_wallet\local\restriction\cleanup::all();
+
+        // Wallet savepoint reached.
+        upgrade_plugin_savepoint(true, 2026120500, 'enrol', 'wallet');
+    }
+
     return true;
 }

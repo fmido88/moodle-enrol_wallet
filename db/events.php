@@ -44,6 +44,23 @@ $observers = [
         'callback'    => '\enrol_wallet\observer::wallet_gifting_new_user',
         'includefile' => '/enrol/wallet/classes/observer.php',
     ],
+    // Remove deleted things from the restrictions of the wallet instances.
+    [
+        'eventname'   => '\core\event\course_deleted',
+        'callback'    => '\enrol_wallet\observer::course_deleted',
+    ],
+    [
+        'eventname'   => '\core\event\cohort_deleted',
+        'callback'    => '\enrol_wallet\observer::cohort_deleted',
+    ],
+    [
+        'eventname'   => '\core\event\course_module_deleted',
+        'callback'    => '\enrol_wallet\observer::course_module_deleted',
+    ],
+    [
+        'eventname'   => '\core\event\grade_item_deleted',
+        'callback'    => '\enrol_wallet\observer::grade_item_deleted',
+    ],
     // Logout user from wordpress.
     [
         'eventname'   => '\core\event\user_loggedout',

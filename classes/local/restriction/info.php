@@ -295,7 +295,12 @@ class info extends \core_availability\info {
                 }
                 global $DB;
                 $gradeitem = $DB->get_record('grade_items', ['id' => $matches[2]]);
-                $coursename = get_course($gradeitem->courseid)->fullname;
+                $course = $gradeitem ? $DB->get_record('course', ['id' => $gradeitem->courseid]) : false;
+
+                if (!$course) {
+                    return $formatedname;
+                }
+                $coursename = $course->fullname;
 
                 return $formatedname . ' - ' . $coursename;
             },

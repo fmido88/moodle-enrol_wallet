@@ -26,6 +26,7 @@ namespace enrol_wallet;
 
 use enrol_wallet\local\config;
 use enrol_wallet\local\referral\hold;
+use enrol_wallet\local\restriction\cleanup;
 use enrol_wallet\local\urls\actions;
 use enrol_wallet\local\utils\timedate;
 use enrol_wallet\local\wallet\balance;
@@ -357,5 +358,41 @@ class observer {
 
         // Using the observer to set redirect page so the operation done on foreground client side.
         $redirect = actions::WP_LOGIN->url($params);
+    }
+
+    /**
+     * A course was deleted: remove it from the course restrictions.
+     * @param  \core\event\course_deleted $event
+     * @return void
+     */
+    public static function course_deleted(\core\event\course_deleted $event): void {
+        cleanup::course_deleted((int)$event->objectid);
+    }
+
+    /**
+     * A cohort was deleted: remove the cohort restrictions and overrides.
+     * @param  \core\event\cohort_deleted $event
+     * @return void
+     */
+    public static function cohort_deleted(\core\event\cohort_deleted $event): void {
+        cleanup::cohort_deleted((int)$event->objectid);
+    }
+
+    /**
+     * An activity was deleted: remove the completion conditions on it.
+     * @param  \core\event\course_module_deleted $event
+     * @return void
+     */
+    public static function course_module_deleted(\core\event\course_module_deleted $event): void {
+        cleanup::availability([(int)$event->objectid]);
+    }
+
+    /**
+     * A grade item was deleted: remove the grade conditions on it.
+     * @param  \core\event\grade_item_deleted $event
+     * @return void
+     */
+    public static function grade_item_deleted(\core\event\grade_item_deleted $event): void {
+        cleanup::availability([], [(int)$event->objectid]);
     }
 }

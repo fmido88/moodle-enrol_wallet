@@ -45,7 +45,9 @@ class cohorts {
                 $cohort = $DB->get_record('cohort', ['id' => $instance->customint5]);
 
                 if ($cohort) {
-                    $a = format_string($cohort->name, true, ['context' => context::instance_by_id($cohort->contextid)]);
+                    // The context of the cohort may be gone (deleted category).
+                    $context = context::instance_by_id($cohort->contextid, IGNORE_MISSING) ?: \context_system::instance();
+                    $a = format_string($cohort->name, true, ['context' => $context]);
 
                     return markdown_to_html(get_string('cohortnonmemberinfo', 'enrol_wallet', $a));
                 }
