@@ -530,10 +530,10 @@ function enrol_wallet_after_require_login() {
 function enrol_wallet_pre_user_delete($user) {
     global $DB;
     $DB->delete_records('enrol_wallet_items', ['userid' => $user->id]);
-    $DB->delete_records('enrol_wallet_transactions', ['userid' => $user->id]);
     $DB->delete_records('enrol_wallet_referral', ['userid' => $user->id]);
     $DB->delete_records('enrol_wallet_hold_gift', ['referred' => $user->username]);
-    // Don't delete the coupon usage record.
+    // Keep the transactions and the coupon usage: they are the accounting records of the site (teachers'
+    // statements, coupon reconciliation) and the deleted user record already makes them anonymous.
 
     // No need for the adhoc tasks to be run.
     $tasks = core\task\manager::get_adhoc_tasks('turn_non_refundable');

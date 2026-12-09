@@ -72,4 +72,50 @@ final class lib_test extends \advanced_testcase {
         $node = $nav->find('enrol-wallet-offers', null);
         $this->assertNotEmpty($node);
     }
+
+    /**
+     * Deleting a user keeps the wallet transactions and the coupon usage (accounting records),
+     * and removes the payment items and the referral code.
+     * @covers ::enrol_wallet_pre_user_delete
+     */
+    public function test_pre_user_delete_keeps_transactions(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        $user = $this->getDataGenerator()->create_user();
+        $other = $this->getDataGenerator()->create_user();
+        $this->setAdminUser();
+
+        $op = new \enrol_wallet\local\wallet\balance_op($user->id);
+        $op->credit(80, $op::OTHER, 0, 'Coupon top up');
+        $op = new \enrol_wallet\local\wallet\balance_op($user->id);
+        $op->debit(50, $op::USER, 0, 'Enrolment');
+        (new \enrol_wallet\local\wallet\balance_op($other->id))->credit(30);
+
+        $DB->insert_record('enrol_wallet_coupons_usage', (object)[
+            'code' => 'COUPON80', 'type' => 'fixed', 'value' => 80, 'userid' => $user->id,
+            'area' => 0, 'instanceid' => 0, 'timeused' => time(),
+        ]);
+        $DB->insert_record('enrol_wallet_items', (object)[
+            'cost' => 100, 'currency' => 'EGP', 'userid' => $user->id, 'instanceid' => 0, 'timecreated' => time(),
+        ]);
+        $DB->insert_record('enrol_wallet_referral', (object)[
+            'userid' => $user->id, 'code' => 'REFCODE', 'usetimes' => 0, 'timecreated' => time(),
+        ]);
+
+        $transactions = $DB->get_records('enrol_wallet_transactions', ['userid' => $user->id], 'id ASC');
+        $this->assertCount(2, $transactions);
+
+        delete_user($user);
+
+        // The accounting records stay as they were.
+        $this->assertEquals($transactions,
+            $DB->get_records('enrol_wallet_transactions', ['userid' => $user->id], 'id ASC'));
+        $this->assertTrue($DB->record_exists('enrol_wallet_coupons_usage', ['userid' => $user->id]));
+        $this->assertTrue($DB->record_exists('enrol_wallet_transactions', ['userid' => $other->id]));
+
+        // Data that only served the user is removed.
+        $this->assertFalse($DB->record_exists('enrol_wallet_items', ['userid' => $user->id]));
+        $this->assertFalse($DB->record_exists('enrol_wallet_referral', ['userid' => $user->id]));
+    }
 }
