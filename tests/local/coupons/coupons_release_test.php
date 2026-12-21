@@ -97,6 +97,30 @@ final class coupons_release_test extends \advanced_testcase {
     }
 
     /**
+     * An area refusing the coupon type must leave the coupon not valid, not only with an error message.
+     * Found by block_shop: validate_coupon() returned the error but is_valid() stayed true.
+     */
+    public function test_area_refusing_the_type_makes_the_coupon_invalid(): void {
+        global $DB;
+        $this->resetAfterTest();
+        type_base::enable_all_types();
+        $user = $this->getDataGenerator()->create_user();
+        $this->setUser($user);
+        $DB->insert_record('enrol_wallet_coupons', (object)[
+            'code' => 'PCT20', 'type' => 'percent', 'value' => 20, 'maxusage' => 5, 'maxperuser' => 5, 'usetimes' => 0,
+            'validfrom' => 0, 'validto' => 0, 'timecreated' => time(), 'lastuse' => 0,
+        ]);
+
+        $coupon = new coupons('PCT20', $user->id);
+        // Percent coupons are discount coupons, the top up area refuses them.
+        $result = $coupon->validate_coupon(areas\topup::AREA);
+
+        $this->assertIsString($result);
+        $this->assertTrue($coupon->has_error());
+        $this->assertFalse($coupon->is_valid(), 'A coupon with an error must not be valid.');
+    }
+
+    /**
      * A record of a known type builds its class, an unknown type is an error.
      */
     public function test_type_make_resolves_known_and_rejects_unknown(): void {

@@ -888,6 +888,58 @@ final class coupons_test extends \advanced_testcase {
     }
 
     /**
+     * The credit of a category coupon belongs to the category of the coupon, not to the child category of the course.
+     * A balance of category A is spendable in A and all its children, a balance of the child only in the child.
+     * Reported by the plugin owner: the credit was recorded for the child category.
+     */
+    public function test_category_coupon_credit_goes_to_the_coupon_category_from_a_child_course(): void {
+        global $DB;
+        $this->set_config(category::TYPE);
+        $this->setUser($this->u4);
+
+        // The course 7 is in category 4, which is a child of category 1 (the category of the coupon).
+        $coupons = new coupons('category1');
+        $coupons->apply_coupon(area_enrol::AREA, $this->inst7->id);
+
+        $this->assertTrue(is_enrolled(context_course::instance($this->c7->id), $this->u4));
+
+        $sql = "SELECT COALESCE(SUM(nonrefundable), 0) FROM {enrol_wallet_balance} WHERE userid = :u AND catid = :c";
+        $this->assertEquals(30, $DB->get_field_sql($sql, ['u' => $this->u4->id, 'c' => $this->cat1->id]));
+        $this->assertEquals(0, $DB->get_field_sql($sql, ['u' => $this->u4->id, 'c' => $this->cat4->id]));
+    }
+
+    /**
+     * The same for the activity area, which also must build the balance from the activity, not from an enrol instance id.
+     */
+    public function test_category_coupon_credit_goes_to_the_coupon_category_in_the_cm_area(): void {
+        global $DB;
+        $this->set_config(category::TYPE);
+        $this->setUser($this->u5);
+
+        $coupons = new coupons('category1');
+        $coupons->apply_coupon(area_cm::AREA, $this->cm1->id);
+
+        $sql = "SELECT COALESCE(SUM(nonrefundable), 0) FROM {enrol_wallet_balance} WHERE userid = :u AND catid = :c";
+        $this->assertEquals(100, $DB->get_field_sql($sql, ['u' => $this->u5->id, 'c' => $this->cat1->id]));
+    }
+
+    /**
+     * A fixed coupon credits the MAIN balance even when the page is a course page.
+     * The balance constructor falls back to the global $COURSE category, which must not leak into this.
+     */
+    public function test_fixed_coupon_credits_the_main_balance_on_a_course_page(): void {
+        global $DB, $COURSE;
+        type_base::enable_all_types();
+        $this->setUser($this->u6);
+        $COURSE = get_course($this->c1->id);
+
+        $coupons = new coupons('fixed1');
+        $coupons->apply_coupon(area_enrol::AREA, $this->inst1->id);
+
+        $this->assertEquals(0, $DB->count_records_select('enrol_wallet_balance', 'userid = ? AND catid <> 0', [$this->u6->id]));
+    }
+
+    /**
      * Test applying enrol coupons.
      * @covers ::apply_coupon
      */

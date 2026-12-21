@@ -78,7 +78,12 @@ class enrol extends base {
     #[\Override()]
     public function get_balance_operation(int $userid, type_base $type): balance_op {
         if ($type::get_type() === 'fixed') {
-            return new balance_op($userid);
+            return new balance_op($userid, balance_op::MAIN_ONLY);
+        }
+
+        // The credit of a category coupon belongs to the category of the coupon, not to the category of the course.
+        if ($type::get_type() === 'category' && !empty($type->category)) {
+            return new balance_op($userid, $type->category);
         }
 
         return balance_op::create_from_instance($this->areaid, $userid);

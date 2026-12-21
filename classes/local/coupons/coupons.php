@@ -272,6 +272,7 @@ class coupons {
 
         if ($notvalid) {
             $this->error = get_string('coupon_applynothere', 'enrol_wallet');
+            $this->valid = false;
 
             return false;
         }
