@@ -152,4 +152,33 @@ final class api_contract_test extends \advanced_testcase {
             $this->assertTrue(method_exists($class, 'get_cost_after_discount'));
         }
     }
+
+    /**
+     * Contract with local_teachers: how a failed operation shows, and the ledger values it relies on.
+     */
+    public function test_failed_operations_leave_no_transaction_id(): void {
+        $this->resetAfterTest();
+        $user = $this->getDataGenerator()->create_user();
+        $op = new \enrol_wallet\local\wallet\balance_op($user->id);
+
+        $this->assertNull($op->get_transaction_id());
+        $this->assertTrue($op->credit(10, \enrol_wallet\local\wallet\balance_op::C_TRANSFER, 0, 'pay', false, false));
+        $this->assertNotEmpty($op->get_transaction_id());
+
+        // A refused debit: the id of the earlier operation of the same object must not be left behind.
+        try {
+            $op->debit(500, \enrol_wallet\local\wallet\balance_op::OTHER, 0, 'too much');
+            $this->fail('negative_balance expected');
+        } catch (\enrol_wallet\exception\negative_balance $e) {
+            $this->assertEmpty($op->get_transaction_id());
+        }
+
+        // The negative flag still lets the balance go below zero.
+        $this->assertTrue($op->debit(500, \enrol_wallet\local\wallet\balance_op::OTHER, 0, 'charge', true));
+        $this->assertNotEmpty($op->get_transaction_id());
+        $this->assertLessThan(0, (new \enrol_wallet\local\wallet\balance($user->id))->get_main_balance());
+
+        $this->assertSame('other', \enrol_wallet\local\wallet\balance_op::OTHER);
+        $this->assertSame('user', \enrol_wallet\local\wallet\balance_op::USER);
+    }
 }

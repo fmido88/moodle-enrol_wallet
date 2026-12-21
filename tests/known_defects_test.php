@@ -61,10 +61,10 @@ final class known_defects_test extends \advanced_testcase {
     }
 
     /**
-     * Phase 1: two balance objects loaded before each other's debit both pass the negative balance check.
+     * Phase 1 (fixed): two balance objects loaded before each other's debit cannot both spend the same money.
      *
      */
-    public function test_known_defect_stale_balance_object_loses_an_update(): void {
+    public function test_stale_balance_object_cannot_overdraw(): void {
         global $DB;
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -77,17 +77,21 @@ final class known_defects_test extends \advanced_testcase {
         $second = new balance_op($user->id);
 
         $this->assertTrue($first->debit(80, balance_op::OTHER, 0, 'first'));
-        // Correct behaviour: this must throw negative_balance, as only 20 is left.
-        $this->assertTrue($second->debit(80, balance_op::OTHER, 0, 'second'));
 
-        // 160 was debited from 100, but the balance says 20: one debit is lost.
-        $this->assertEquals(20.0, (new balance($user->id))->get_main_balance());
-        $debits = $DB->get_records('enrol_wallet_transactions', ['userid' => $user->id, 'type' => 'debit'], 'id ASC');
-        $this->assertCount(2, $debits);
-
-        foreach ($debits as $debit) {
-            $this->assertEquals(100.0, (float)$debit->balbefore);
+        // Only 20 is left: the second object reloads the balance under the lock, so it refuses.
+        try {
+            $second->debit(80, balance_op::OTHER, 0, 'second');
+            $this->fail('The second debit must be refused.');
+        } catch (\enrol_wallet\exception\negative_balance $e) {
+            $this->assertInstanceOf(\enrol_wallet\exception\negative_balance::class, $e);
         }
+
+        $this->assertEquals(20.0, (new balance($user->id))->get_main_balance());
+        $this->assertCount(1, $DB->get_records('enrol_wallet_transactions', ['userid' => $user->id, 'type' => 'debit']));
+
+        // The stale object is usable again: it sees the real balance.
+        $this->assertTrue($second->debit(20, balance_op::OTHER, 0, 'rest'));
+        $this->assertEquals(0.0, (new balance($user->id))->get_main_balance());
     }
 
     /**

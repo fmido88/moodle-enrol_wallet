@@ -33,6 +33,13 @@ use stdClass;
  */
 class balance {
     /**
+     * Pass this as the category to work on the main balance, whatever course page is shown.
+     * Without a category the balance falls back to the category of the current course.
+     * @var int
+     */
+    public const MAIN_ONLY = -1;
+
+    /**
      * Source of wallet is moodle.
      */
     public const MOODLE = 1;
@@ -127,6 +134,7 @@ class balance {
         $this->catenabled = (bool)$config->catbalance && ($this->source == self::MOODLE);
 
         $this->catid = $this->catenabled ? match (true) {
+            $category === self::MAIN_ONLY                 => 0,
             empty($category) && !empty($COURSE->category) => $COURSE->category,
             \is_object($category)                         => $category->id,
             is_number($category) && $category > 0         => $category,
@@ -410,6 +418,32 @@ class balance {
         if (empty($this->details)) {
             $this->set_balance_details();
         }
+    }
+
+    /**
+     * Lock the main balance row of the user until the end of the current transaction, then load the balances again.
+     *
+     * An object that was created before another request changed the balance holds old numbers: the lock makes the
+     * requests of one user run one after the other, and the reload makes each of them start from what is in the database.
+     * Must be called inside a database transaction, else the lock ends with the statement.
+     */
+    protected function lock_and_reload(): void {
+        global $DB;
+
+        if ($this->source != self::MOODLE) {
+            return;
+        }
+
+        // Be sure the row exists, then lock it.
+        $this->get_record();
+
+        if (\in_array($DB->get_dbfamily(), ['mysql', 'postgres'], true)) {
+            $sql = 'SELECT id FROM {' . self::BALANCE_T . '} WHERE userid = :userid AND catid = 0 FOR UPDATE';
+            $DB->get_records_sql($sql, ['userid' => $this->userid]);
+        }
+
+        $this->reset();
+        $this->set_balance_details();
     }
 
     /**

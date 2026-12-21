@@ -56,6 +56,22 @@ final class transactions_test extends \advanced_testcase {
     }
 
     /**
+     * Get the wallet transaction event among the events: the order of the events depends on when the
+     * database transaction of the operation ends, so the tests must not rely on it.
+     *
+     * @param  \core\event\base[] $events
+     * @return \core\event\base
+     */
+    private function get_transaction_event(array $events): \core\event\base {
+        foreach ($events as $event) {
+            if ($event instanceof \enrol_wallet\event\transactions_triggered) {
+                return $event;
+            }
+        }
+        $this->fail('The transaction event was not triggered.');
+    }
+
+    /**
      * Testing the functionalities of adding and deducting credits
      * from user's wallet.
      *
@@ -91,18 +107,18 @@ final class transactions_test extends \advanced_testcase {
         $this->assertEquals(0, $norefund);
         // Two events: transaction_triggered and notification_sent.
         $this->assertEquals(2, count($events));
-        $this->assertInstanceOf('\enrol_wallet\event\transactions_triggered', $events[1]);
-        $this->assertEquals(250, $events[1]->other['amount']);
-        $this->assertEquals('credit', $events[1]->other['type']);
+        $event = $this->get_transaction_event($events);
+        $this->assertEquals(250, $event->other['amount']);
+        $this->assertEquals('credit', $event->other['type']);
 
         $this->transactions->debit($user->id, 50);
         $events = $sink->get_events();
         $sink->close();
 
         $this->assertEquals(2, count($events));
-        $this->assertInstanceOf('\enrol_wallet\event\transactions_triggered', $events[1]);
-        $this->assertEquals(50, $events[1]->other['amount']);
-        $this->assertEquals('debit', $events[1]->other['type']);
+        $event = $this->get_transaction_event($events);
+        $this->assertEquals(50, $event->other['amount']);
+        $this->assertEquals('debit', $event->other['type']);
 
         $count = $DB->count_records('enrol_wallet_transactions', ['userid' => $user->id]);
         $this->assertEquals(2, $count);

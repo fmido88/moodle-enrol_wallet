@@ -178,10 +178,22 @@ class balance_op extends balance {
     private $transactionid;
 
     /**
+     * How many locked operations of this object are running (a credit can run a discount credit inside).
+     * @var int
+     */
+    private int $lockdepth = 0;
+
+    /**
      * How much of the free balance has been deducted.
      * @var float
      */
     protected $freecut;
+
+    /**
+     * Every amount is rounded once, to this number of decimals, when it is written (some currencies have 3).
+     * @var int
+     */
+    public const DECIMALS = 3;
 
     /**
      * Save points to fallback to.
@@ -360,9 +372,24 @@ class balance_op extends balance {
      * @return bool              true on success and false in failure.
      */
     public function debit(float $amount, string $for = self::USER, int $thingid = 0, string $desc = '', bool $neg = false): bool {
+        return $this->run_locked(fn() => $this->do_debit($amount, $for, $thingid, $desc, $neg));
+    }
+
+    /**
+     * The debit operation, to be run inside {@see ::run_locked}.
+     *
+     * @param  float  $amount
+     * @param  string $for
+     * @param  int    $thingid
+     * @param  string $desc
+     * @param  bool   $neg
+     * @return bool
+     */
+    private function do_debit(float $amount, string $for, int $thingid, string $desc, bool $neg): bool {
         global $DB, $USER;
 
         negative_amount::check($amount);
+        $amount = round($amount, self::DECIMALS);
         $cloned = $this->create_save_point();
 
         if ($for == self::USER) {
@@ -448,7 +475,7 @@ class balance_op extends balance {
         }
 
         // No debit occurs.
-        if ($testfallback || (round($newbalance, 2) !== round($before - $amount, 2))) {
+        if ($testfallback || (round($newbalance, self::DECIMALS) !== round($before - $amount, self::DECIMALS))) {
             $exception = new debit_exception($amount, $before, $newbalance);
             $this->fallback($exception, $cloned);
         }
@@ -592,6 +619,28 @@ class balance_op extends balance {
         bool $refundable = true,
         bool $trigger = true
     ): bool {
+        return $this->run_locked(fn() => $this->do_credit($amount, $by, $thingid, $desc, $refundable, $trigger));
+    }
+
+    /**
+     * The credit operation, to be run inside {@see ::run_locked}.
+     *
+     * @param  float  $amount
+     * @param  string $by
+     * @param  int    $thingid
+     * @param  string $desc
+     * @param  bool   $refundable
+     * @param  bool   $trigger
+     * @return bool
+     */
+    private function do_credit(
+        float $amount,
+        string $by,
+        int $thingid,
+        string $desc,
+        bool $refundable,
+        bool $trigger
+    ): bool {
         global $DB;
 
         if (\in_array($by, [self::USER, self::C_TRANSFER, self::C_REFERRAL])) {
@@ -601,6 +650,7 @@ class balance_op extends balance {
         }
 
         negative_amount::check($amount);
+        $amount = round($amount, self::DECIMALS);
 
         $this->amount = $amount;
 
@@ -1040,6 +1090,16 @@ class balance_op extends balance {
      * @param float $amount
      */
     public function turn_to_nonrefundable(float $amount): void {
+        $this->run_locked(fn() => $this->do_turn_to_nonrefundable($amount));
+    }
+
+    /**
+     * The turn to non refundable operation, to be run inside {@see ::run_locked}.
+     *
+     * @param  float $amount
+     * @return void
+     */
+    private function do_turn_to_nonrefundable(float $amount): void {
         if ($this->source == self::WP) {
             return;
         }
@@ -1251,6 +1311,20 @@ class balance_op extends balance {
      *                   kept in WordPress): the caller gives the amount back as before
      */
     public function restore(float $amount, string $by, int $thingid, int $debitid, string $desc = ''): ?bool {
+        return $this->run_locked(fn() => $this->do_restore($amount, $by, $thingid, $debitid, $desc));
+    }
+
+    /**
+     * The restore operation, to be run inside {@see ::run_locked}.
+     *
+     * @param  float  $amount
+     * @param  string $by
+     * @param  int    $thingid
+     * @param  int    $debitid
+     * @param  string $desc
+     * @return bool|null
+     */
+    private function do_restore(float $amount, string $by, int $thingid, int $debitid, string $desc): ?bool {
         global $DB;
         negative_amount::check($amount);
 
@@ -1413,6 +1487,43 @@ class balance_op extends balance {
     }
 
     /**
+     * Run an operation that changes the balance of the user: the balance row is locked and loaded again,
+     * and everything the operation writes is committed together or not at all.
+     *
+     * @param  callable $operation
+     * @return mixed    what the operation returns.
+     */
+    private function run_locked(callable $operation): mixed {
+        global $DB;
+
+        if ($this->lockdepth === 0) {
+            // A failed operation must not show the id of an earlier one (the callers check it).
+            $this->transactionid = null;
+        }
+
+        $transaction = $DB->start_delegated_transaction();
+        $this->lockdepth++;
+
+        try {
+            $this->lock_and_reload();
+            $result = $operation();
+            $transaction->allow_commit();
+
+            return $result;
+        } catch (negative_balance | negative_amount $e) {
+            // Refused before anything was written: it must not cancel the transaction of the caller.
+            $transaction->allow_commit();
+
+            throw $e;
+        } catch (Throwable $e) {
+            $this->reset();
+            $transaction->rollback($e);
+        } finally {
+            $this->lockdepth--;
+        }
+    }
+
+    /**
      * Create a savepoint to fallback to.
      * @return static a cloned instance.
      */
@@ -1425,17 +1536,16 @@ class balance_op extends balance {
     }
 
     /**
-     * Fallbback in case of transaction fail.
+     * Fallback in case of transaction fail: the numbers held by this object are dropped, so the next inquiry
+     * reads what is really in the database, then the exception is thrown again.
+     * The database changes are cancelled by the transaction that is running the operation.
+     *
      * @param  Throwable $e
-     * @param  self|null $cloned
+     * @param  self|null $cloned kept for the old callers, not used.
      * @return never
      */
     public function fallback(Throwable $e, ?self $cloned = null): never {
-        if ($cloned === null) {
-            $cloned = array_shift($this->savepoints);
-        }
-
-        $cloned?->update();
+        $this->reset();
 
         throw $e;
     }
