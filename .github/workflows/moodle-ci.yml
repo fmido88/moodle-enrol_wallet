@@ -44,9 +44,9 @@ jobs:
           # Moodle 5.1 (PHP 8.2 - 8.4).
           - {php: '8.2', moodle-branch: MOODLE_501_STABLE, database: mysqli, dbversion: '8.4'}
           - {php: '8.4', moodle-branch: MOODLE_501_STABLE, database: pgsql, dbversion: '17'}
-          # Moodle 5.2 (PHP 8.3 - 8.5).
+          # Moodle 5.2 (PHP 8.3 - 8.4, its composer lock file does not allow 8.5).
           - {php: '8.3', moodle-branch: MOODLE_502_STABLE, database: mariadb, dbversion: '11.8'}
-          - {php: '8.5', moodle-branch: MOODLE_502_STABLE, database: pgsql, dbversion: '18'}
+          - {php: '8.4', moodle-branch: MOODLE_502_STABLE, database: pgsql, dbversion: '18'}
           - {php: '8.4', moodle-branch: MOODLE_502_STABLE, database: mysqli, dbversion: '9'}
           # Moodle 5.3 (PHP 8.3 - 8.5).
           - {php: '8.3', moodle-branch: MOODLE_503_STABLE, database: mysqli, dbversion: '8.4'}

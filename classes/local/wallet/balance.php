@@ -439,7 +439,8 @@ class balance {
 
         if (\in_array($DB->get_dbfamily(), ['mysql', 'postgres'], true)) {
             $sql = 'SELECT id FROM {' . self::BALANCE_T . '} WHERE userid = :userid AND catid = 0 FOR UPDATE';
-            $DB->get_records_sql($sql, ['userid' => $this->userid]);
+            // A limit is required: without it the postgres driver wraps the query in a WITH HOLD cursor, and FOR UPDATE is refused there.
+            $DB->get_records_sql($sql, ['userid' => $this->userid], 0, 1);
         }
 
         $this->reset();

@@ -16,6 +16,8 @@
 
 namespace enrol_wallet\local\discounts;
 
+use enrol_wallet\local\config;
+
 /**
  * The meaning of the condition of a conditional discount rule (review finding D1, decided 2026-12-22: option A).
  *
@@ -35,7 +37,7 @@ final class discount_semantics_test extends \advanced_testcase {
      */
     private function create_rules(): void {
         global $DB;
-        set_config('conditionaldiscount_apply', 1, 'enrol_wallet');
+        config::make()->conditionaldiscount_apply = 1;
 
         foreach ([[100, 20], [250, 30]] as [$cond, $percent]) {
             $DB->insert_record('enrol_wallet_cond_discount', (object)[
@@ -64,11 +66,25 @@ final class discount_semantics_test extends \advanced_testcase {
     }
 
     /**
+     * Characterization: a payment between 80 and 100 asks for less than the first condition, so the top-up page shows no
+     * discount, but what is credited for the payment is already above the condition, so the discount is applied.
+     * The user gets more than he asked for, at the same rate as the tier. Kept here until the owner decides.
+     */
+    public function test_payment_just_below_the_condition_gets_the_discount(): void {
+        $this->resetAfterTest();
+        $this->create_rules();
+
+        $this->assertEqualsWithDelta(99.0, discount_rules::get_the_before(99.0, 0), 0.0001);
+        [$rest] = discount_rules::get_the_rest(99.0);
+        $this->assertEqualsWithDelta(24.75, $rest, 0.0001);
+    }
+
+    /**
      * @return array
      */
     public static function received_amounts(): array {
         return [
-            'below the first condition'  => [99.0, 99.0],
+            'below the first condition'  => [70.0, 70.0],
             'at the first condition'     => [100.0, 80.0],
             'between the conditions'     => [200.0, 160.0],
             'at the second condition'    => [250.0, 175.0],

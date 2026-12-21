@@ -337,7 +337,7 @@ class coupons {
             $this->set_area($area, $areaid);
         }
 
-        if ($this->coupon instanceof null_type) {
+        if ($this->coupon instanceof types\null_type) {
             self::count_failed_attempt($this->userid);
 
             return !empty($this->error) ? $this->error : get_string('coupon_notexist', 'enrol_wallet');

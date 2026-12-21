@@ -16,6 +16,8 @@
 
 namespace enrol_wallet\output;
 
+use enrol_wallet\local\config;
+
 /**
  * Tests of the discount tier cards.
  *
@@ -43,8 +45,8 @@ final class discount_tiers_test extends \advanced_testcase {
     public function test_tiers_show_receive_pay_and_save(): void {
         global $DB, $PAGE;
         $this->resetAfterTest();
-        set_config('conditionaldiscount_apply', 1, 'enrol_wallet');
-        set_config('currency', 'EGP', 'enrol_wallet');
+        config::make()->conditionaldiscount_apply = 1;
+        config::make()->currency = 'EGP';
 
         foreach ([[250, 30], [100, 20]] as [$cond, $percent]) {
             $DB->insert_record('enrol_wallet_cond_discount', (object)[

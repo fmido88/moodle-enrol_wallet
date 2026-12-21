@@ -136,7 +136,9 @@ class observer {
             $lock = \in_array($DB->get_dbfamily(), ['mysql', 'postgres'], true) ? ' FOR UPDATE' : '';
             $already = $DB->get_records_sql(
                 'SELECT id FROM {enrol_wallet_awards} WHERE userid = :userid AND courseid = :courseid' . $lock,
-                ['userid' => $userid, 'courseid' => $courseid]
+                ['userid' => $userid, 'courseid' => $courseid],
+                0,
+                1
             );
 
             if (!empty($already)) {
