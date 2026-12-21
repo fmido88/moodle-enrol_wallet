@@ -139,4 +139,29 @@ final class ledger_integrity_test extends \advanced_testcase {
         $opby = $DB->get_fieldset_select('enrol_wallet_transactions', 'opby', 'userid = ? ORDER BY id', [$teacher->id]);
         $this->assertSame(['teachercharge', balance_op::C_TRANSFER], array_values(array_filter($opby, fn($o) => $o !== '')));
     }
+
+    /**
+     * A user cannot transfer balance to himself (it only takes a fee).
+     */
+    public function test_cannot_transfer_to_yourself(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $user = $this->getDataGenerator()->create_user();
+        $this->setUser($user);
+
+        $config = \enrol_wallet\local\config::make();
+        $config->transfer_enabled = 1;
+        $config->transferpercent = 10;
+        $config->transferfee_from = 'sender';
+
+        $op = new balance_op($user->id);
+        $op->credit(100, balance_op::OTHER, 0, 'seed');
+        $before = $DB->count_records('enrol_wallet_transactions', ['userid' => $user->id]);
+
+        $message = $op->transfer_to_other((object)['email' => $user->email, 'amount' => 50]);
+
+        $this->assertSame(get_string('transfer_toself', 'enrol_wallet'), $message);
+        $this->assertEquals($before, $DB->count_records('enrol_wallet_transactions', ['userid' => $user->id]));
+        $this->assertEquals(100.0, (new balance($user->id))->get_main_balance());
+    }
 }

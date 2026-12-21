@@ -169,6 +169,24 @@ class charger_form extends topup_form {
     }
 
     /**
+     * Read the submitted data of the charging form from the request.
+     * The reason of the transaction was missing here, so it never reached the ledger.
+     *
+     * @return array
+     */
+    public static function get_request_data(): array {
+        return [
+            'op'       => required_param('op', PARAM_TEXT),
+            'value'    => optional_param('value', '', PARAM_FLOAT),
+            'category' => optional_param('category', 0, PARAM_INT),
+            'userlist' => required_param('userlist', PARAM_INT),
+            'neg'      => optional_param('neg', false, PARAM_BOOL),
+            'reason'   => optional_param('reason', '', PARAM_TEXT),
+            'submit'   => optional_param('submit', false, PARAM_BOOL),
+        ];
+    }
+
+    /**
      * Process the submission of the form.
      * @param  array|stdClass $data
      * @return bool|null

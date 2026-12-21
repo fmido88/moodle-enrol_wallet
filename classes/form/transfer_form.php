@@ -212,6 +212,9 @@ class transfer_form extends \moodleform {
         // No active user found with this email.
         if (empty($receiver) || !empty($receiver->deleted) || !empty($receiver->suspended)) {
             $errors['email'] = get_string('usernotfound', 'enrol_wallet', $data['email']);
+        } else if ($receiver->id == $this->balance->get_user_id()) {
+            // Sending to yourself only takes a fee.
+            $errors['email'] = get_string('transfer_toself', 'enrol_wallet');
         }
 
         return $errors;

@@ -56,14 +56,7 @@ $submit = optional_param('submit', false, PARAM_BOOL);
 
 // Don't use get_data() because the submission may be from another page.
 if ($submit) {
-    $data = [
-        'op'       => required_param('op', PARAM_TEXT),
-        'value'    => optional_param('value', '', PARAM_FLOAT),
-        'category' => optional_param('category', 0, PARAM_INT),
-        'userlist' => required_param('userlist', PARAM_INT),
-        'neg'      => optional_param('neg', false, PARAM_BOOL),
-        'submit'   => $submit,
-    ];
+    $data = enrol_wallet\form\charger_form::get_request_data();
     $errors = $mform->validation($data, []);
 
     if (!empty($errors)) {
