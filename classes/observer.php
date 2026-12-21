@@ -123,21 +123,45 @@ class observer {
 
         $desc = get_string('awardingdesc', 'enrol_wallet', $a);
 
-        // Award the student.
-        $op = new balance_op($userid, $course->category);
-        $op->credit($award, $op::C_AWARD, $courseid, $desc, false);
+        // The credit and the record of the award are saved together. The credit locks the balance of the student, so a
+        // second event for the same course (a double click on a completion, a retry) waits, then finds the record and
+        // gives nothing.
+        $transaction = $DB->start_delegated_transaction();
 
-        // Insert the record.
-        $data = [
-            'userid'      => $userid,
-            'courseid'    => $courseid,
-            'grade'       => $usergrade,
-            'maxgrade'    => $maxgrade,
-            'percent'     => $percentage,
-            'amount'      => $award,
-            'timecreated' => timedate::time(),
-        ];
-        $id = $DB->insert_record('enrol_wallet_awards', $data);
+        try {
+            $op = new balance_op($userid, $course->category);
+            $op->credit($award, $op::C_AWARD, $courseid, $desc, false);
+
+            // A locking read: it sees what a request that ended while we waited has saved.
+            $lock = \in_array($DB->get_dbfamily(), ['mysql', 'postgres'], true) ? ' FOR UPDATE' : '';
+            $already = $DB->get_records_sql(
+                'SELECT id FROM {enrol_wallet_awards} WHERE userid = :userid AND courseid = :courseid' . $lock,
+                ['userid' => $userid, 'courseid' => $courseid]
+            );
+
+            if (!empty($already)) {
+                $transaction->rollback(new \moodle_exception('awardalreadygiven', 'enrol_wallet'));
+            }
+
+            // Insert the record.
+            $data = [
+                'userid'      => $userid,
+                'courseid'    => $courseid,
+                'grade'       => $usergrade,
+                'maxgrade'    => $maxgrade,
+                'percent'     => $percentage,
+                'amount'      => $award,
+                'timecreated' => timedate::time(),
+            ];
+            $id = $DB->insert_record('enrol_wallet_awards', $data);
+            $transaction->allow_commit();
+        } catch (\moodle_exception $e) {
+            if ($e->errorcode === 'awardalreadygiven') {
+                return;
+            }
+
+            throw $e;
+        }
 
         // Trigger award event.
         $eventdata = [
@@ -245,20 +269,43 @@ class observer {
         }
 
         $referrer = \core_user::get_user($hold->referrer, 'id,firstname');
-        // TopUp the referred user.
-        $desc = get_string('referral_gift', 'enrol_wallet', $referrer->firstname);
-        $op = new balance_op($userid);
-        $op->credit($hold->amount, $op::C_REFERRAL, $referrer->id, $desc, false);
 
-        // TopUp the referrer user.
-        $refdesc = get_string('referral_topup', 'enrol_wallet', $referred->firstname);
-        $op = new balance_op($referrer->id);
-        $op->credit($hold->amount, $op::C_REFERRAL, $userid, $refdesc, false);
+        // Both gifts and the release of the hold are saved together: before, a failure between the two credits left
+        // one user paid and the hold open, so the gift was paid again at the next enrolment.
+        $transaction = $DB->start_delegated_transaction();
 
-        // Updating the hold_gift record.
-        $hold->released = 1;
-        $hold->courseid = $courseid;
-        $hold->update();
+        try {
+            // A locking read: a second enrolment event at the same time waits here, then finds the hold released.
+            $lock = \in_array($DB->get_dbfamily(), ['mysql', 'postgres'], true) ? ' FOR UPDATE' : '';
+            $released = $DB->get_field_sql(
+                'SELECT released FROM {' . hold::TABLE . '} WHERE id = :id' . $lock,
+                ['id' => $hold->get('id')]
+            );
+
+            if (!empty($released)) {
+                $transaction->allow_commit();
+
+                return;
+            }
+
+            // TopUp the referred user.
+            $desc = get_string('referral_gift', 'enrol_wallet', $referrer->firstname);
+            $op = new balance_op($userid);
+            $op->credit($hold->amount, $op::C_REFERRAL, $referrer->id, $desc, false);
+
+            // TopUp the referrer user.
+            $refdesc = get_string('referral_topup', 'enrol_wallet', $referred->firstname);
+            $op = new balance_op($referrer->id);
+            $op->credit($hold->amount, $op::C_REFERRAL, $userid, $refdesc, false);
+
+            // Updating the hold_gift record.
+            $hold->released = 1;
+            $hold->courseid = $courseid;
+            $hold->update();
+            $transaction->allow_commit();
+        } catch (\Throwable $e) {
+            $transaction->rollback($e);
+        }
     }
 
     /**
