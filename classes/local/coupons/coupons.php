@@ -512,6 +512,62 @@ class coupons {
     }
 
     /**
+     * Give one use of a coupon back (refunded or cancelled order), the reverse of mark_coupon_used().
+     *
+     * Deletes the newest usage row matching code, user, area and instance, lowers the use counter
+     * of the coupon (never below zero) and triggers the coupon_released event.
+     *
+     * @param  string $code       the coupon code.
+     * @param  int    $userid     the user who used it.
+     * @param  int    $area       the area code (areas\base::AREA of the area where it was used).
+     * @param  int    $instanceid the instance id saved at usage (for example the order id).
+     * @return bool   false if no usage row matched.
+     */
+    public static function release_usage(string $code, int $userid, int $area, int $instanceid): bool {
+        global $DB;
+
+        $params = ['code' => $code, 'userid' => $userid, 'area' => $area, 'instanceid' => $instanceid];
+
+        $transaction = $DB->start_delegated_transaction();
+
+        $rows = $DB->get_records('enrol_wallet_coupons_usage', $params, 'id DESC', '*', 0, 1);
+        if (empty($rows)) {
+            $transaction->allow_commit();
+            return false;
+        }
+        $usage = reset($rows);
+
+        $DB->delete_records('enrol_wallet_coupons_usage', ['id' => $usage->id]);
+
+        if (config::make()->walletsource != balance::WP) {
+            $DB->execute(
+                "UPDATE {enrol_wallet_coupons}
+                    SET usetimes = CASE WHEN usetimes > 0 THEN usetimes - 1 ELSE 0 END
+                  WHERE code = :code",
+                ['code' => $code]
+            );
+        }
+
+        $transaction->allow_commit();
+
+        \enrol_wallet\event\coupon_released::create([
+            'context'       => \context_system::instance(),
+            'userid'        => $userid,
+            'relateduserid' => $userid,
+            'objectid'      => $usage->id,
+            'other'         => [
+                'code'       => $code,
+                'type'       => $usage->type,
+                'value'      => $usage->value,
+                'area'       => $area,
+                'instanceid' => $instanceid,
+            ],
+        ])->trigger();
+
+        return true;
+    }
+
+    /**
      * Check if there is coupon code in session or as a parameter.
      * @return string|null return the coupon code, or null if not found.
      */

@@ -147,7 +147,12 @@ abstract class base {
      * @return static
      */
     public static function make(stdClass $record): static {
-        $class = __NAMESPACE__ . "\\{$record->type}";
+        // Types registered through the extend_coupons_types hook live in other namespaces.
+        $class = self::get_class_name_from_type((string)$record->type);
+
+        if (empty($class)) {
+            $class = __NAMESPACE__ . "\\{$record->type}";
+        }
 
         if (!class_exists($class)) {
             throw new coding_exception("The class $class for coupon type {$record->type} not exists");
