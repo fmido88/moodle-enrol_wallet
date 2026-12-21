@@ -439,8 +439,10 @@ class balance {
 
         if (\in_array($DB->get_dbfamily(), ['mysql', 'postgres'], true)) {
             $sql = 'SELECT id FROM {' . self::BALANCE_T . '} WHERE userid = :userid AND catid = 0 FOR UPDATE';
-            // A limit is required: without it the postgres driver wraps the query in a WITH HOLD cursor, and FOR UPDATE is refused there.
-            $DB->get_records_sql($sql, ['userid' => $this->userid], 0, 1);
+            // On postgres a query without a limit is declared as a WITH HOLD cursor, where FOR UPDATE is not allowed.
+            // On mysql the limit would be added after the FOR UPDATE, which is a syntax error.
+            $limit = $DB->get_dbfamily() === 'postgres' ? 1 : 0;
+            $DB->get_records_sql($sql, ['userid' => $this->userid], 0, $limit);
         }
 
         $this->reset();

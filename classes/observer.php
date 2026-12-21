@@ -138,7 +138,7 @@ class observer {
                 'SELECT id FROM {enrol_wallet_awards} WHERE userid = :userid AND courseid = :courseid' . $lock,
                 ['userid' => $userid, 'courseid' => $courseid],
                 0,
-                1
+                $lock === '' || $DB->get_dbfamily() !== 'postgres' ? 0 : 1
             );
 
             if (!empty($already)) {
