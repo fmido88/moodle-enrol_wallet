@@ -196,6 +196,13 @@ Now you can use woocommerce coupons and tera wallet, users can charge their wall
    extra details if your plugin type is not automatically detected.
 3. Check the plugin validation report and finish the installation.
 
+# Requirements and testing #
+
+* Moodle 5.0 or later (5.0, 5.1, 5.2, 5.3 and `main` are tested), PHP 8.2 or later (8.3 or later for Moodle 5.2+ and `main`).
+* Databases: MariaDB, MySQL and PostgreSQL.
+* The GitHub workflow `Moodle Plugin CI` (moodle-plugin-ci) runs lint, code style, PHPDoc, mustache, grunt and PHPUnit on every push and pull request, across PHP 8.2 - 8.5, MariaDB 10.11 - 12, MySQL 8.4 - 9 and PostgreSQL 16 - 18.
+* Money operations (credit, debit, refund, transfer) are atomic and row locked, amounts are rounded to 3 decimals, and every change is written to the transactions ledger.
+
 # Installing manually #
 
 The plugin can be also installed by putting the contents of this directory to

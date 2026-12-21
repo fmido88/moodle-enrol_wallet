@@ -1,5 +1,30 @@
 # Wallet Enrollment for Moodle #
 ==========
+## Unreleased (after 6.2.6) ##
+- Every money operation (debit, credit, restore, turn to non-refundable) now runs in one database transaction under a row lock on the user's balance, so concurrent requests can no longer overdraw or lose an update. Amounts are rounded once, to 3 decimals.
+- A failed operation leaves no transaction id and no half written ledger rows.
+- Coupons: a limited coupon can no longer be used past its limit by simultaneous requests, the use counter counts every use, repeated wrong codes are throttled (5 failures in 15 minutes), codes are generated with a secure random source, and codes typed with spaces or the `-` / `_` separators are resolved.
+- Category coupons credit the coupon's category, other coupons credit the main balance, and an area that cannot take a coupon makes it invalid instead of valid.
+- Awards cannot be paid twice and a referral hold cannot be released half way.
+- The "reason" typed in the credit/debit form is now saved with the transaction (the page was dropping it).
+- Users can no longer transfer balance to themselves.
+- New discount tier cards (renderable `discount_tiers` and template) showing what the user receives, pays and saves for each conditional discount tier.
+- Privacy: the coupon failure counter user preference is declared and exported.
+- Moodle Plugin CI now runs Moodle 5.0, 5.1, 5.2, 5.3 and main on PHP 8.2 to 8.5 with MariaDB, MySQL and PostgreSQL (up to the latest releases).
+
+## V 6.2.6 ##
+- Add `coupons::release_usage` and the `coupon_released` event, and let other components register coupon types by hook.
+
+## V 6.2.3 - 6.2.5 ##
+- Refunds go back to the user as the money was paid (refundable, non-refundable and gift).
+- Self enrolment charge and the enrolment are atomic.
+- Fix the discount between several wallet instances of one course.
+- Fix topping up with a coupon from the wallet page.
+- Handle deleted courses, cohorts, activities and grade items in restrictions.
+- Keep wallet transactions when a user is deleted.
+- Fix transferring to another user (issue #53).
+- Add characterization tests for known defects and an API contract test.
+
 ## V 6.2.2 ##
 - Revert some changed for php 8.1 compatibility.
 - Add more phpunit tests.
