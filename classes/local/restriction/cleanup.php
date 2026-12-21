@@ -33,8 +33,13 @@ class cleanup {
     public static function course_deleted(int $courseid): void {
         global $DB;
         $like = $DB->sql_like('customchar3', ':ids');
-        $instances = $DB->get_records_select('enrol', "enrol = 'wallet' AND $like", ['ids' => '%' . $courseid . '%'],
-            '', 'id, customchar3, customint7');
+        $instances = $DB->get_records_select(
+            'enrol',
+            "enrol = 'wallet' AND $like",
+            ['ids' => '%' . $courseid . '%'],
+            '',
+            'id, customchar3, customint7'
+        );
 
         foreach ($instances as $instance) {
             $ids = array_filter(array_map('trim', explode(',', (string)$instance->customchar3)), 'strlen');
@@ -60,8 +65,13 @@ class cleanup {
     public static function all(): void {
         global $DB;
         // Missing required courses.
-        $instances = $DB->get_records_select('enrol', "enrol = 'wallet' AND customchar3 IS NOT NULL AND customchar3 <> ''",
-            null, '', 'id, customchar3, customint7');
+        $instances = $DB->get_records_select(
+            'enrol',
+            "enrol = 'wallet' AND customchar3 IS NOT NULL AND customchar3 <> ''",
+            null,
+            '',
+            'id, customchar3, customint7'
+        );
 
         foreach ($instances as $instance) {
             $ids = array_filter(array_map('trim', explode(',', (string)$instance->customchar3)), 'strlen');

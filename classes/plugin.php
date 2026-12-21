@@ -346,9 +346,11 @@ class enrol_wallet_plugin extends enrol_plugin {
         $op = new balance_op($userid);
 
         // Given back as it was paid (refundable, non refundable, gift); a payment without that record, as a gift.
-        $debitid = (int)$DB->get_field_sql("SELECT MAX(id) FROM {enrol_wallet_transactions}
+        $debitid = (int)$DB->get_field_sql(
+            "SELECT MAX(id) FROM {enrol_wallet_transactions}
                                              WHERE userid = :userid AND type = 'debit' AND opby = :opby AND thingid = :instanceid",
-            ['userid' => $userid, 'opby' => balance_op::D_ENROL_INSTANCE, 'instanceid' => $instance->id]);
+            ['userid' => $userid, 'opby' => balance_op::D_ENROL_INSTANCE, 'instanceid' => $instance->id]
+        );
         $restored = $debitid ? $op->restore($credit, balance_op::C_UNENROL, $instance->id, $debitid, $desc) : null;
         if ($restored === null) {
             $op->credit($credit, balance_op::C_UNENROL, $instance->id, $desc, false, false);
@@ -1463,7 +1465,8 @@ class enrol_wallet_plugin extends enrol_plugin {
             get_string('accessrestrictions', 'availability')
         );
 
-        if ($CFG->version >= 2023100900) { // Version 403.
+        // Version 403.
+        if ($CFG->version >= 2023100900) {
             $json->updateAttributes(['class' => 'd-none']);
             // Availability loading indicator.
             $loadingcontainer = $OUTPUT->container(

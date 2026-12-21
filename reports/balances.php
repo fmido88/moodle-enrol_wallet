@@ -21,6 +21,7 @@
  * @copyright  2026 Mohammad Farouk <phun.for.physics@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
 use core_reportbuilder\system_report_factory;
 use enrol_wallet\local\urls\reports;
 use enrol_wallet\reportbuilder\local\systemreports\balances;

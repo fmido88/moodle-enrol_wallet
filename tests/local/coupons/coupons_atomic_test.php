@@ -26,6 +26,7 @@ use enrol_wallet\local\wallet\balance;
  * @category   test
  * @copyright  2026 Mohammad Farouk <phun.for.physics@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \enrol_wallet\local\coupons\coupons
  */
 final class coupons_atomic_test extends \advanced_testcase {
     /**
@@ -127,7 +128,8 @@ final class coupons_atomic_test extends \advanced_testcase {
         $this->assertFalse(coupons::is_throttled($other->id));
 
         // The window ended.
-        set_user_preference('enrol_wallet_couponfails', coupons::MAX_FAILED_ATTEMPTS . ':' . (time() - coupons::THROTTLE_WINDOW - 5), $user->id);
+        $expired = coupons::MAX_FAILED_ATTEMPTS . ':' . (time() - coupons::THROTTLE_WINDOW - 5);
+        set_user_preference('enrol_wallet_couponfails', $expired, $user->id);
         $this->assertFalse(coupons::is_throttled($user->id));
     }
 

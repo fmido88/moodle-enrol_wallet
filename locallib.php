@@ -21,6 +21,7 @@
  * @copyright  2023 Mohammad Farouk <phun.for.physics@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
 use enrol_wallet\form\applycoupon_form;
 use enrol_wallet\form\charger_form;
 use enrol_wallet\local\config;
@@ -136,7 +137,7 @@ function enrol_wallet_display_transaction_results($params = []) {
  */
 #[Deprecated()]
 function enrol_wallet_process_coupon_data($data = null) {
-    $instance = new stdClass;
+    $instance = new stdClass();
     $instance->id = $data['instanceid'];
     $instance->instanceid = $data['instanceid'];
     $instance->cmid = $data['cmid'];

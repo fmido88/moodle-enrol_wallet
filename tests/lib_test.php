@@ -109,8 +109,10 @@ final class lib_test extends \advanced_testcase {
         delete_user($user);
 
         // The accounting records stay as they were.
-        $this->assertEquals($transactions,
-            $DB->get_records('enrol_wallet_transactions', ['userid' => $user->id], 'id ASC'));
+        $this->assertEquals(
+            $transactions,
+            $DB->get_records('enrol_wallet_transactions', ['userid' => $user->id], 'id ASC')
+        );
         $this->assertTrue($DB->record_exists('enrol_wallet_coupons_usage', ['userid' => $user->id]));
         $this->assertTrue($DB->record_exists('enrol_wallet_transactions', ['userid' => $other->id]));
 

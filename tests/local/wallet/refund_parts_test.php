@@ -113,8 +113,10 @@ final class refund_parts_test extends \advanced_testcase {
 
         // The refunded money becomes non refundable when the payment's money would have.
         $debittime = (int)$DB->get_field('enrol_wallet_transactions', 'timecreated', ['id' => $debitid]);
-        $tasks = array_filter(\core\task\manager::get_adhoc_tasks(turn_non_refundable::class),
-            fn($task) => isset($task->get_custom_data()->afterid));
+        $tasks = array_filter(
+            \core\task\manager::get_adhoc_tasks(turn_non_refundable::class),
+            fn($task) => isset($task->get_custom_data()->afterid)
+        );
         $this->assertCount(1, $tasks);
         $task = reset($tasks);
         $this->assertEquals($debittime + self::PERIOD, $task->get_next_run_time());
@@ -204,14 +206,20 @@ final class refund_parts_test extends \advanced_testcase {
         (new balance_op($this->student->id))->credit(100);
         $wallet = enrol_wallet_plugin::get_plugin();
         $wallet->enrol_self($this->instance, $this->student);
-        $DB->set_field('enrol_wallet_transactions', 'timecreated', time() - self::PERIOD - DAYSECS,
-            ['userid' => $this->student->id, 'type' => 'debit']);
+        $DB->set_field(
+            'enrol_wallet_transactions',
+            'timecreated',
+            time() - self::PERIOD - DAYSECS,
+            ['userid' => $this->student->id, 'type' => 'debit']
+        );
 
         $wallet->unenrol_user($this->instance, $this->student->id);
 
         $this->assertSame([0.0, 100.0, 0.0], $this->main_parts());
-        $tasks = array_filter(\core\task\manager::get_adhoc_tasks(turn_non_refundable::class),
-            fn($task) => isset($task->get_custom_data()->afterid));
+        $tasks = array_filter(
+            \core\task\manager::get_adhoc_tasks(turn_non_refundable::class),
+            fn($task) => isset($task->get_custom_data()->afterid)
+        );
         $this->assertCount(0, $tasks);
     }
 
@@ -264,8 +272,10 @@ final class refund_parts_test extends \advanced_testcase {
         (new balance_op($this->student->id))->restore(100, balance_op::C_ROLLBACK, 0, $debitid);
 
         $this->assertSame([50.0, 0.0, 0.0], $this->main_parts());
-        $tasks = array_filter(\core\task\manager::get_adhoc_tasks(turn_non_refundable::class),
-            fn($task) => isset($task->get_custom_data()->afterid));
+        $tasks = array_filter(
+            \core\task\manager::get_adhoc_tasks(turn_non_refundable::class),
+            fn($task) => isset($task->get_custom_data()->afterid)
+        );
         $this->assertEquals(50, reset($tasks)->get_custom_data()->amount, 'Only the refundable money is queued.');
     }
 }

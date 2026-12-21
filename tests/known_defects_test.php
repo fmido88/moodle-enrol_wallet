@@ -40,6 +40,7 @@ require_once($CFG->dirroot . '/enrol/wallet/locallib.php');
  * @category   test
  * @copyright  2026 Mohammad Farouk <phun.for.physics@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \enrol_wallet\local\wallet\balance_op
  */
 final class known_defects_test extends \advanced_testcase {
     /**

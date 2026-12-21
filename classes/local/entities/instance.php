@@ -608,8 +608,10 @@ class instance extends entity implements \IteratorAggregate {
             $cost = $wallet->get_cost_after_discount($this->userid, $instance);
             $enrolstat = $wallet->can_self_enrol($instance);
 
-            if ($cost !== null
-                    && in_array($enrolstat, [true, wallet::INSUFFICIENT_BALANCE, wallet::INSUFFICIENT_BALANCE_DISCOUNTED], true)) {
+            if (
+                $cost !== null
+                    && in_array($enrolstat, [true, wallet::INSUFFICIENT_BALANCE, wallet::INSUFFICIENT_BALANCE_DISCOUNTED], true)
+            ) {
                 $costs[$instance->id] = (float)$cost;
             }
         }

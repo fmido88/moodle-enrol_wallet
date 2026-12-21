@@ -402,7 +402,8 @@ class processor {
             throw new \moodle_exception('cannotreadtmpfile', 'error');
         }
 
-        if (\count($this->columns) < 3) { // At lest code and value columns.
+        // At least code and value columns.
+        if (\count($this->columns) < 3) {
             throw new \moodle_exception('csvfewcolumns', 'error');
         }
     }
@@ -430,7 +431,8 @@ class processor {
      * @return void
      */
     public function debug_unlink($filename) {
-        if (!debugging(null, DEBUG_DEVELOPER)) { // Not Parenthesis debugging(null, DEBUG_DEVELOPER) parenthesis.
+        // Only complain in developer debug mode.
+        if (!debugging(null, DEBUG_DEVELOPER)) {
             unlink($filename);
         }
     }

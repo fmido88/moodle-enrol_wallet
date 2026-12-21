@@ -26,6 +26,7 @@ use enrol_wallet\local\wallet\balance_op;
  * @category   test
  * @copyright  2026 Mohammad Farouk <phun.for.physics@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \enrol_wallet\form\charger_form
  */
 final class charger_reason_test extends \advanced_testcase {
     /**

@@ -25,6 +25,7 @@ use enrol_wallet\local\config;
  * @category   test
  * @copyright  2026 Mohammad Farouk <phun.for.physics@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \enrol_wallet\output\discount_tiers
  */
 final class discount_tiers_test extends \advanced_testcase {
     /**

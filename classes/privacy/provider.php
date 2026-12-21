@@ -41,11 +41,7 @@ use enrol_wallet\local\wallet\balance;
  * @copyright  2023 Mo Farouk <phun.for.physics@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-class provider implements
-    consumer_provider,
-    core_provider,
-    \core_privacy\local\request\user_preference_provider,
-    data_provider {
+class provider implements consumer_provider, \core_privacy\local\request\user_preference_provider, core_provider, data_provider {
     /**
      * Returns meta data about this system.
      * @param  collection $collection The initialized collection to add items to.

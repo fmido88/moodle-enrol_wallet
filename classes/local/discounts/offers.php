@@ -853,7 +853,8 @@ class offers {
 
             foreach ($rawoffers as $k => $offer) {
                 if ($offer->type == self::TIME) {
-                    if (timedate::time() > $offer->to) { // Expired offer.
+                    // Expired offer.
+                    if (timedate::time() > $offer->to) {
                         unset($rawoffers[$k]);
                     }
                 }

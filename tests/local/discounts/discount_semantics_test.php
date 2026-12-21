@@ -30,6 +30,7 @@ use enrol_wallet\local\config;
  * @category   test
  * @copyright  2026 Mohammad Farouk <phun.for.physics@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \enrol_wallet\local\discounts\discount_rules
  */
 final class discount_semantics_test extends \advanced_testcase {
     /**
@@ -80,6 +81,8 @@ final class discount_semantics_test extends \advanced_testcase {
     }
 
     /**
+     * Amounts received and what the user pays for them.
+     *
      * @return array
      */
     public static function received_amounts(): array {

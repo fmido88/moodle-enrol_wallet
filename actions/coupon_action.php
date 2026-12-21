@@ -45,7 +45,7 @@ $data = [
 $url = actions::APPLY_COUPON->url($data);
 $PAGE->set_url($url);
 
-$instance = new stdClass;
+$instance = new stdClass();
 $instance->id = $data['instanceid'];
 $instance->instanceid = $data['instanceid'];
 $instance->cmid = $data['cmid'];

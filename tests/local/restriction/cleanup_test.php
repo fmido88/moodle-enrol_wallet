@@ -62,8 +62,10 @@ final class cleanup_test extends \advanced_testcase {
      * @return void
      */
     private function delete_cm(\stdClass $course, int $cmid): void {
-        if (class_exists(\core_courseformat\local\cmactions::class)
-                && method_exists(\core_courseformat\local\cmactions::class, 'delete')) {
+        if (
+            class_exists(\core_courseformat\local\cmactions::class)
+                && method_exists(\core_courseformat\local\cmactions::class, 'delete')
+        ) {
             \core_courseformat\formatactions::cm($course)->delete($cmid);
         } else {
             course_delete_module($cmid);

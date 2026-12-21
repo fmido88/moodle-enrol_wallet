@@ -1272,8 +1272,12 @@ class balance_op extends balance {
         global $DB;
         $remaining = [];
         $fields = ['refundable', 'nonrefundable', 'free', 'borrowed'];
-        $records = $DB->get_records_select(self::PARTS_TABLE, 'transactionid = :debit OR relatedid = :related',
-            ['debit' => $debitid, 'related' => $debitid], 'id ASC');
+        $records = $DB->get_records_select(
+            self::PARTS_TABLE,
+            'transactionid = :debit OR relatedid = :related',
+            ['debit' => $debitid, 'related' => $debitid],
+            'id ASC'
+        );
         foreach ($records as $record) {
             // The parts of the debit, less the parts the refunds of it gave back.
             $sign = (int)$record->relatedid === $debitid ? -1 : 1;
@@ -1328,8 +1332,10 @@ class balance_op extends balance {
         global $DB;
         negative_amount::check($amount);
 
-        $debit = $this->source == self::MOODLE ? $DB->get_record('enrol_wallet_transactions',
-            ['id' => $debitid, 'userid' => $this->userid, 'type' => self::DEBIT]) : false;
+        $debit = $this->source == self::MOODLE ? $DB->get_record(
+            'enrol_wallet_transactions',
+            ['id' => $debitid, 'userid' => $this->userid, 'type' => self::DEBIT]
+        ) : false;
         $remaining = $debit ? self::get_unrefunded_parts($debitid) : [];
         $total = 0.0;
         foreach ($remaining as $parts) {
@@ -1441,7 +1447,8 @@ class balance_op extends balance {
         if ($catid && $this->catenabled && \core_course_category::get($catid, IGNORE_MISSING, true)) {
             $catop = new catop($catid, $this->details);
         }
-        foreach ([[$refundable, true, false], [$nonrefundable, false, false], [$free, false, true]] as [$value, $isrefund, $isfree]) {
+        $kinds = [[$refundable, true, false], [$nonrefundable, false, false], [$free, false, true]];
+        foreach ($kinds as [$value, $isrefund, $isfree]) {
             if ($value < 0.00001) {
                 continue;
             }
