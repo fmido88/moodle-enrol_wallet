@@ -78,7 +78,7 @@ class generator {
         $count = core_text::strlen($charset);
 
         while ($length--) {
-            $randomcoupon .= $charset[mt_rand(0, $count - 1)];
+            $randomcoupon .= $charset[random_int(0, $count - 1)];
         }
 
         return $randomcoupon;

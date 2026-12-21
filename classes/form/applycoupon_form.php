@@ -108,7 +108,8 @@ class applycoupon_form extends \moodleform {
             $coupongroup[] = $mform->createElement('cancel');
             $coupongroup[] = $mform->createElement('hidden', 'coupon');
         } else {
-            $coupongroup[] = $mform->createElement('text', 'coupon', get_string('applycoupon', 'enrol_wallet'), '"maxlength"="50"');
+            $attributes = ['maxlength' => 30, 'autocomplete' => 'off'];
+            $coupongroup[] = $mform->createElement('text', 'coupon', get_string('applycoupon', 'enrol_wallet'), $attributes);
             $coupongroup[] = $mform->createElement('submit', 'submitcoupon', get_string('applycoupon', 'enrol_wallet'));
         }
 
@@ -178,7 +179,7 @@ class applycoupon_form extends \moodleform {
         $area = $areaclass::AREA;
         $areaid = $areaclass::get_id_from_data($data);
 
-        $code = $data['coupon'];
+        $code = coupons::resolve_code((string)$data['coupon']);
         $coupon = new coupons($code);
 
         $validate = $coupon->validate_coupon($area, $areaid);
@@ -203,7 +204,9 @@ class applycoupon_form extends \moodleform {
 
         $cancel = $data['cancel'] ?? $this->optional_param('cancel', false, PARAM_BOOL);
         $url = $data['url'] ?? '';
-        $data['coupon'] ??= $this->optional_param('coupon', null, PARAM_ALPHANUM);
+        // The form accepts separators (- and _) to write codes in groups, they are not part of the code.
+        $data['coupon'] ??= $this->optional_param('coupon', null, PARAM_ALPHANUMEXT);
+        $data['coupon'] = coupons::resolve_code((string)$data['coupon']);
 
         $redirecturl = empty($url) ? new url('/') : new url($url);
 

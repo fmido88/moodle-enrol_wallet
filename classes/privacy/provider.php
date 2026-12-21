@@ -31,6 +31,7 @@ use core_privacy\local\request\approved_contextlist;
 use core_privacy\local\request\approved_userlist;
 use core_privacy\local\request\data_provider;
 use core_privacy\local\request\userlist;
+use core_privacy\local\request\writer;
 use enrol_wallet\local\config;
 use enrol_wallet\local\wallet\balance;
 
@@ -43,6 +44,7 @@ use enrol_wallet\local\wallet\balance;
 class provider implements
     consumer_provider,
     core_provider,
+    \core_privacy\local\request\user_preference_provider,
     data_provider {
     /**
      * Returns meta data about this system.
@@ -50,6 +52,8 @@ class provider implements
      * @return collection A listing of user data stored through this system.
      */
     public static function get_metadata(collection $collection): collection {
+        $collection->add_user_preference('enrol_wallet_couponfails', 'privacy:metadata:preference:couponfails');
+
         $collection->add_database_table('enrol_wallet_items', [
             'userid'     => 'privacy:metadata:enrol_wallet_items:userid',
             'cost'       => 'privacy:metadata:enrol_wallet_items:cost',
@@ -544,6 +548,25 @@ class provider implements
 
         foreach ($itemsids as $itemid) {
             $DB->delete_records('enrol_wallet_items', ['id' => $itemid]);
+        }
+    }
+
+    /**
+     * Export the user preferences of the user.
+     *
+     * @param  int  $userid
+     * @return void
+     */
+    public static function export_user_preferences(int $userid) {
+        $value = get_user_preferences('enrol_wallet_couponfails', null, $userid);
+
+        if ($value !== null) {
+            writer::export_user_preference(
+                'enrol_wallet',
+                'enrol_wallet_couponfails',
+                $value,
+                get_string('privacy:metadata:preference:couponfails', 'enrol_wallet')
+            );
         }
     }
 }

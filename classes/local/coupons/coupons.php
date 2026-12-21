@@ -324,6 +324,13 @@ class coupons {
             return $this->error;
         }
 
+        if (self::is_throttled($this->userid)) {
+            $this->valid = false;
+            $this->error = get_string('coupon_throttled', 'enrol_wallet');
+
+            return $this->error;
+        }
+
         $this->valid = true;
 
         if ($area !== null) {
@@ -331,6 +338,8 @@ class coupons {
         }
 
         if ($this->coupon instanceof null_type) {
+            self::count_failed_attempt($this->userid);
+
             return !empty($this->error) ? $this->error : get_string('coupon_notexist', 'enrol_wallet');
         }
 
@@ -424,6 +433,8 @@ class coupons {
      * @return void
      */
     public function apply_coupon(int $area = areas\topup::AREA, int $areaid = 0): void {
+        global $DB;
+
         if (!isset($this->valid)) {
             $this->validate_coupon($area, $areaid);
         }
@@ -434,12 +445,112 @@ class coupons {
             return;
         }
 
-        $used = $this->coupon->apply_coupon($this->area, $this->userid);
+        // The credit and the use of the coupon are saved together: a use refused at the end (the coupon was used up
+        // by a request at the same time) cancels the credit too.
+        $transaction = $DB->start_delegated_transaction();
 
-        if ($used) {
-            // Mark the coupon as used.
-            $this->mark_coupon_used();
+        try {
+            $used = $this->coupon->apply_coupon($this->area, $this->userid);
+
+            if ($used) {
+                // Mark the coupon as used.
+                $this->mark_coupon_used();
+            }
+
+            $transaction->allow_commit();
+        } catch (\Throwable $e) {
+            try {
+                $transaction->rollback($e);
+            } catch (\moodle_exception $e) {
+                if ($e->errorcode !== 'coupon_used_up') {
+                    throw $e;
+                }
+                // Used up by a request at the same time: nothing was credited.
+                $this->valid = false;
+                $this->error = get_string('coupon_used_up', 'enrol_wallet');
+                \core\notification::error($this->error);
+            }
         }
+    }
+
+    /**
+     * Get the code to look for from what the user typed: a code can be written in groups ("AB12-CD34" or "AB12_CD34") for
+     * easy reading and printing, and the separators and spaces are not part of it. A code saved with its own separators
+     * is still found as typed.
+     *
+     * @param  string $input
+     * @return string
+     */
+    public static function resolve_code(string $input): string {
+        global $DB;
+
+        $input = trim($input);
+
+        if ($input === '' || $DB->record_exists('enrol_wallet_coupons', ['code' => $input])) {
+            return $input;
+        }
+
+        return preg_replace('/[\s_\-]+/u', '', $input);
+    }
+
+    /**
+     * How many codes that do not exist a user may try before waiting.
+     * @var int
+     */
+    public const MAX_FAILED_ATTEMPTS = 5;
+
+    /**
+     * Seconds the failed attempts are counted in, and the waiting time after too many of them.
+     * @var int
+     */
+    public const THROTTLE_WINDOW = 900;
+
+    /**
+     * Count a try of a code that does not exist, to slow down guessing of coupon codes.
+     *
+     * @param  int  $userid
+     * @return void
+     */
+    public static function count_failed_attempt(int $userid): void {
+        if (empty($userid)) {
+            return;
+        }
+        $now = timedate::time();
+        [$count, $since] = self::get_failed_attempts($userid);
+
+        if ($count == 0 || $now - $since > self::THROTTLE_WINDOW) {
+            $count = 0;
+            $since = $now;
+        }
+        set_user_preference('enrol_wallet_couponfails', ($count + 1) . ':' . $since, $userid);
+    }
+
+    /**
+     * Is the user waiting because of too many tries of codes that do not exist?
+     *
+     * @param  int  $userid
+     * @return bool
+     */
+    public static function is_throttled(int $userid): bool {
+        [$count, $since] = self::get_failed_attempts($userid);
+
+        return $count >= self::MAX_FAILED_ATTEMPTS && (timedate::time() - $since) <= self::THROTTLE_WINDOW;
+    }
+
+    /**
+     * The failed tries of a user and when the counting started.
+     *
+     * @param  int   $userid
+     * @return int[] [count, since]
+     */
+    private static function get_failed_attempts(int $userid): array {
+        $value = get_user_preferences('enrol_wallet_couponfails', '', $userid);
+
+        if (!\is_string($value) || !preg_match('/^(\d+):(\d+)$/', $value, $matches)) {
+            return [0, 0];
+        }
+
+        return [(int)$matches[1], (int)$matches[2]];
     }
 
     /**
@@ -478,11 +589,27 @@ class coupons {
                 $wordpress->get_coupon($this->code, $this->userid, $instanceid, true);
             }
         } else {
+            // One statement raises the counter, so two requests at the same time never write the same number,
+            // and the row stays locked until the end of the transaction: the check of the limit that follows is exact.
+            $transaction = $DB->start_delegated_transaction();
+            $DB->execute(
+                'UPDATE {enrol_wallet_coupons} SET usetimes = usetimes + 1, lastuse = :now WHERE id = :id',
+                ['now' => timedate::time(), 'id' => $this->coupon->id]
+            );
+            $fresh = $DB->get_record('enrol_wallet_coupons', ['id' => $this->coupon->id], 'id, usetimes, maxusage', MUST_EXIST);
             $olduse = $DB->count_records('enrol_wallet_coupons_usage', ['code' => $this->get_code()]);
-            $usage = max($this->coupon->usetimes, $olduse) + 1;
-            $this->coupon->lastuse = timedate::time();
+            $usage = max((int)$fresh->usetimes, $olduse + 1);
+
+            if (!empty($fresh->maxusage) && $usage > $fresh->maxusage) {
+                $transaction->rollback(new \moodle_exception('coupon_used_up', 'enrol_wallet'));
+            }
+
+            if ($usage != $fresh->usetimes) {
+                $DB->set_field('enrol_wallet_coupons', 'usetimes', $usage, ['id' => $fresh->id]);
+            }
             $this->coupon->usetimes = $usage;
-            $DB->update_record('enrol_wallet_coupons', $this->coupon->get_record());
+            $this->coupon->lastuse = timedate::time();
+            $transaction->allow_commit();
         }
 
         // Logging the usage in the coupon usage table.
