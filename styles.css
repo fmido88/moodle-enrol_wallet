@@ -392,3 +392,21 @@
         right: 80px;
     }
 }
+
+/* Discount tiers: cards that wrap on small screens, logical properties so they follow the text direction. */
+.enrol-wallet-tiers .enrol-wallet-tiers-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: 0.75rem;
+    margin-block: 0.5rem;
+    padding-inline-start: 0;
+}
+
+.enrol-wallet-tiers .enrol-wallet-tier {
+    margin: 0;
+    text-align: start;
+}
+
+.enrol-wallet-tiers .enrol-wallet-tier-best {
+    border-width: 2px;
+}
