@@ -22,6 +22,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+use enrol_wallet\local\restriction\courses;
 use enrol_wallet\local\urls\actions;
 use enrol_wallet\local\urls\manage;
 use enrol_wallet\local\utils\options;
@@ -187,8 +188,7 @@ if (count($cohorts) > 1) {
 }
 
 // Add course restriction options.
-$coursesoptions = options::get_courses_options(SITEID);
-$enrol->course_restriction_edit($coursesoptions, $mform);
+courses::add_to_edit_form($mform, (object)['courseid' => SITEID, 'customchar3' => '']);
 
 $options = [-1 => $nochange] + options::get_send_welcome_email_option();
 $mform->addElement('select', 'customint4', get_string('sendcoursewelcomemessage', 'enrol_wallet'), $options);
