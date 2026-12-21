@@ -49,6 +49,8 @@ final class coupons_atomic_test extends \advanced_testcase {
     public function test_last_use_goes_to_one_request_only(): void {
         global $DB;
         $this->resetAfterTest();
+        // The test needs a real rollback, the reset by rollback of the test would hide it.
+        $this->preventResetByRollback();
         $this->create_coupon(1);
         $first = $this->getDataGenerator()->create_user();
         $second = $this->getDataGenerator()->create_user();

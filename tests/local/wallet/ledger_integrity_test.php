@@ -103,6 +103,8 @@ final class ledger_integrity_test extends \advanced_testcase {
     public function test_rolled_back_debit_leaves_the_balance_untouched(): void {
         global $DB;
         $this->resetAfterTest();
+        // The test needs a real rollback, the reset by rollback of the test would hide it.
+        $this->preventResetByRollback();
         $this->setAdminUser();
         $user = $this->getDataGenerator()->create_user();
         $op = new balance_op($user->id);

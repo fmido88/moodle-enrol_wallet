@@ -54,6 +54,8 @@ final class enrol_self_atomic_test extends \advanced_testcase {
     private function setup_course(): array {
         global $DB;
         $this->resetAfterTest();
+        // The test needs a real rollback, the reset by rollback of the test would hide it.
+        $this->preventResetByRollback();
         $course = $this->getDataGenerator()->create_course();
         $instance = $DB->get_record('enrol', ['courseid' => $course->id, 'enrol' => 'wallet'], '*', MUST_EXIST);
         $instance->customint6 = 1;
