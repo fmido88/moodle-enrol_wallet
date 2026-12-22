@@ -108,7 +108,7 @@ class pages {
         if (!empty($holdgift)) {
             $referrer = core_user::get_user($holdgift->referrer);
             $a = [
-                'name'   => fullname($referrer),
+                'name'   => $referrer ? fullname($referrer) : get_string('unknownuser'),
                 'amount' => format_float($holdgift->amount, 2),
             ];
             $message = get_string('referral_holdgift', 'enrol_wallet', $a);
@@ -134,7 +134,8 @@ class pages {
                 $status = empty($data->released) ? get_string('referral_hold', 'enrol_wallet')
                                                  : get_string('referral_done', 'enrol_wallet');
                 $table->data[] = [
-                    $referred->firstname . ' ' . $referred->lastname,
+                    // The user could be deleted.
+                    $referred ? fullname($referred) : s($data->referred),
                     $status,
                     format_float($data->amount, 2),
                     userdate($data->timecreated),
@@ -171,7 +172,7 @@ class pages {
             $mform->addElement('text', 'refremain', get_string('referral_remain', 'enrol_wallet'));
             $mform->setType('refremain', PARAM_INT);
             $mform->addHelpButton('refremain', 'referral_remain', 'enrol_wallet');
-            $mform->setConstant('refremain', $maxref - $exist->usetimes);
+            $mform->setConstant('refremain', max(0, $maxref - $exist->usetimes));
             $mform->disabledIf('refremain', 'disable', 'neq', 1);
         }
 
@@ -242,7 +243,7 @@ class pages {
                 [$extra, $condition] = discount_rules::get_the_rest($data['value'], $data['category']);
 
                 if (!empty($extra)) {
-                    $msg .= '<br>' . get_string('confirm_additional_credit', 'enrol_wallet', $extra);
+                    $msg .= '<br>' . get_string('confirm_additional_credit', 'enrol_wallet', format_float($extra, 2));
                 }
                 break;
 
@@ -281,11 +282,7 @@ class pages {
 
             $msg = $op->transfer_to_other($data, $mform);
 
-            if (stristr($msg, 'error')) {
-                $type = 'error';
-            } else {
-                $type = 'success';
-            }
+            $type = $op->is_transferred() ? 'success' : 'error';
             // All done.
             redirect($url, $msg, null, $type);
         } else {

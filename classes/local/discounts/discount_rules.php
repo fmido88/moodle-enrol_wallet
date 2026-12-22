@@ -236,6 +236,11 @@ class discount_rules {
      */
     public static function get_applied_discount(float $amount, int $catid): float {
         $discount = 0;
+
+        if (empty(config::instance()->conditionaldiscount_apply)) {
+            return $discount;
+        }
+
         $records = self::get_current_discount_rules($catid);
 
         foreach ($records as $record) {

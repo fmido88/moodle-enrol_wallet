@@ -178,6 +178,12 @@ class balance_op extends balance {
     private $transactionid;
 
     /**
+     * Did the last transfer to another user succeed.
+     * @var bool
+     */
+    private bool $transferred = false;
+
+    /**
      * How many locked operations of this object are running (a credit can run a discount credit inside).
      * @var int
      */
@@ -1131,6 +1137,8 @@ class balance_op extends balance {
     public function transfer_to_other(stdClass $data, ?transfer_form $mform = null): string {
         global $USER;
 
+        $this->transferred = false;
+
         if (empty($mform)) {
             $mform = new transfer_form();
         }
@@ -1200,7 +1208,18 @@ class balance_op extends balance {
             return $unknownerror;
         }
 
+        $this->transferred = true;
+
         return $desc;
+    }
+
+    /**
+     * Whether the last call to {@see self::transfer_to_other()} moved the money.
+     * The message it returns is translated, so it cannot tell.
+     * @return bool
+     */
+    public function is_transferred(): bool {
+        return $this->transferred;
     }
 
     /**
