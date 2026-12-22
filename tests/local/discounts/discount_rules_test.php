@@ -565,6 +565,8 @@ final class discount_rules_test extends \advanced_testcase {
         $this->resetAfterTest();
         global $DB;
 
+        config::make()->conditionaldiscount_apply = 1;
+
         // Record initial count.
         $initialcount = $DB->count_records('enrol_wallet_cond_discount');
 

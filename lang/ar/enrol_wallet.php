@@ -419,11 +419,14 @@ $string['noticecondition'] = 'الحد الأدنى لرصيد الإخطار';
 $string['noticecondition_desc'] = 'إذا كان الرصيد أصغر من أو يساوي هذا الشرط، فسيظهر إشعار للمستخدم.';
 $string['notrefund'] = ' غير قابل للاسترداد (إضافي): ';
 
+$string['offer_set_desc'] = 'ستحصل على {$a->discount} عند تحقق {$a->op} الشروط التالية';
+$string['offer_subset_desc'] = 'عند تحقق {$a->op} الشروط التالية';
 $string['offers'] = 'عروض';
-$string['offers_ce_desc'] = '{$a->discount}% خصم إنت كنت بالفعل مشترك في  {$a->condition} من هذه المقررات:<br> {$a->courses}';
+$string['offers_ce_desc'] = '{$a->discount} إن كنت بالفعل مشترك في  {$a->condition} من هذه المقررات:<br> {$a->courses}';
 $string['offers_course_enrol_based'] = 'خصم مبني على الإشتراك في مقررات أخرى';
-$string['offers_nc_desc'] = '{$a->discount}% خصم إن كنت بالفعل مشترك في عدد {$a->number} مقررات لنفس الفئة {$a->catname}';
-$string['offers_pf_desc'] = '{$a->discount}% خصم إن كانت خانة الملف الشخصي {$a->field} {$a->op} "{$a->value}"';
+$string['offers_discountpercent'] = '<strong>خصم {$a}%</strong>';
+$string['offers_nc_desc'] = '{$a->discount} إن كنت بالفعل مشترك في عدد {$a->number} مقررات لنفس الفئة {$a->catname}';
+$string['offers_pf_desc'] = '{$a->discount} إن كانت خانة الملف الشخصي {$a->field} {$a->op} "{$a->value}"';
 $string['offers_pfop_contains'] = 'يحتوي على';
 $string['offers_pfop_doesnotcontain'] = 'لا يحتوي على';
 $string['offers_pfop_endswith'] = 'يتنهي بـ';
@@ -431,7 +434,7 @@ $string['offers_pfop_isempty'] = 'فارغ';
 $string['offers_pfop_isequalto'] = 'يساوي';
 $string['offers_pfop_isnotempty'] = 'غير فارغ';
 $string['offers_pfop_startswith'] = 'يبدأ بـ';
-$string['offers_time_desc'] = '{$a->discount}% خصم إن إشتركت في الكورس في الفترة من {$a->from} إلى {$a->to}';
+$string['offers_time_desc'] = '{$a->discount} إن إشتركت في الكورس في الفترة من {$a->from} إلى {$a->to}';
 $string['offers_upto'] = 'خصم حتى {$a}%';
 $string['othercourserestriction'] = 'غير قادر على تسجيل نفسك في هذه المقرر إلا إذا كنت مسجلاً في هذه المقررات {$a}';
 

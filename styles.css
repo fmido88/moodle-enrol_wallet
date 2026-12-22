@@ -405,6 +405,27 @@
     object-fit: cover;
 }
 
+.enrol-wallet-offer-subset {
+    border: 1px dashed currentcolor;
+    border-radius: 15px;
+    padding: 0.5rem;
+}
+
+/* The cards are narrow: a line at the side for each level of conditions, so that the text keeps its width. */
+.enrol-wallet-offers-course ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.enrol-wallet-offers-course .enrol-wallet-offer-subset {
+    border-width: 0;
+    border-inline-start-width: 1px;
+    border-radius: 0;
+    padding-block: 0;
+    padding-inline: 0.5rem 0;
+}
+
 /* Discount tiers: cards that wrap on small screens, logical properties so they follow the text direction. */
 .enrol-wallet-tiers .enrol-wallet-tiers-list {
     display: grid;
