@@ -117,6 +117,8 @@ class transaction_chart implements renderable {
         $sql = "SELECT $fields, cc.name FROM $ttable $talias $joins
                 LEFT JOIN {course_categories} cc ON {$talias}.category = cc.id";
         $sql .= $select ? " WHERE $select" : '';
+        // The last balance of each week wins, so the order matters.
+        $sql .= " ORDER BY {$talias}.id ASC";
 
         $records = $DB->get_records_sql($sql, $params);
 
@@ -193,21 +195,22 @@ class transaction_chart implements renderable {
                     if ($prevbalance !== false) {
                         $balance = $prevbalance;
                     } else {
-                        [$catid] = explode('-', $cat, 2);
-                        $params += [
-                            'catid'    => $catid,
-                            'lasttime' => $week,
-                        ];
+                        // The key starts with the id, which is -1 for no category.
+                        $catid = (int)$cat;
+                        // Replace the values of the previous category, not only add the missing ones.
+                        $params['catid'] = $catid;
+                        $params['lasttime'] = $week;
                         unset($filterssql['timesql']);
                         $select = implode(' AND ', array_filter($filterssql));
-                        $fields = ['userid', 'balance'];
-                        $fields = implode(', ', array_map(fn ($f) => "{$talias}.$f", $fields));
-                        $sql = "SELECT DISTINCT $fields FROM $ttable $talias $joins";
+                        // The balance in the last transaction of each user before this week.
+                        $sql = "SELECT MAX({$talias}.id) FROM $ttable $talias $joins";
                         $newselect = "{$talias}.category = :catid AND {$talias}.timecreated <= :lasttime";
                         $sql .= $select ? " WHERE $select AND $newselect" : " WHERE $newselect";
-                        $sql .= " GROUP BY {$talias}.userid ORDER BY {$talias}.id DESC";
-                        $records = $DB->get_records_sql($sql, $params);
-                        $records = array_map(fn ($record) => $record->balance, $records);
+                        $sql .= " GROUP BY {$talias}.userid";
+                        $records = $DB->get_records_sql_menu(
+                            "SELECT lasttx.userid, lasttx.balance FROM $ttable lasttx WHERE lasttx.id IN ($sql)",
+                            $params
+                        );
                         $balance = $prevbalance = array_sum($records);
                     }
                 } else {
