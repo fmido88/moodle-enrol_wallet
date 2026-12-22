@@ -1,0 +1,29 @@
+# Submits the version to Moodle Marketplace when a GitHub release is published.
+#
+# Needs the repository secret MOODLE_MARKETPLACE_TOKEN, an API token created at
+# https://marketplace.moodle.com/account/security
+#
+# The release notes are the description of the GitHub release. The version number, maturity
+# and supported Moodle versions are read from version.php, so keep $plugin->supported current.
+name: Release to Moodle Marketplace
+
+on:
+  release:
+    types: [released]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to be released (e.g. v1.4.2)'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  release-to-marketplace:
+    # Pinned to a commit, because this workflow receives the publishing token.
+    uses: moodlehq/moodle-plugin-release/.github/workflows/moodle-release.yml@7c56bd9ce7b0a3125459924e7bd08570d41b9aa3
+    with:
+      tag: ${{ inputs.tag || github.event.release.tag_name }}
+    secrets:
+      MOODLE_MARKETPLACE_TOKEN: ${{ secrets.MOODLE_MARKETPLACE_TOKEN }}
