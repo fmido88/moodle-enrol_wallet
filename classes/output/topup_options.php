@@ -257,7 +257,7 @@ class topup_options implements renderable, templatable {
             // in the configuration.
             // May be we want to remove'em from here but what if the admin reassign'em again?
             // Keep the configuration untouched just in case.
-            if (!has_capability('enrol/wallet:creditdebit', $output->get_page()->context)) {
+            if (!has_capability('enrol/wallet:creditdebit', \core\context\system::instance(), $teller)) {
                 continue;
             }
 

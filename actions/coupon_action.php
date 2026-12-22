@@ -30,6 +30,8 @@ require_once(__DIR__ . '/../../../config.php');
 // Any error displaying causing page to not redirect and charging operation may be proceeded twice.
 set_debugging(DEBUG_NONE, false);
 require_login(null, false);
+// Applying a coupon changes the balance: only the forms of this site can do it, not a link from elsewhere.
+require_sesskey();
 
 $data = [
     'cancel'       => optional_param('cancel', false, PARAM_BOOL),

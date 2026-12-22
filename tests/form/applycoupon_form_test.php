@@ -752,6 +752,7 @@ final class applycoupon_form_test extends \advanced_testcase {
         $_POST['instanceid'] = $instance->id;
         $_POST['courseid'] = $instance->courseid;
         $_POST['submitcoupon'] = true;
+        $_POST['sesskey'] = sesskey();
 
         $couponcode = 'TeStingCode251';
         $record = generator::create_coupon_record(
@@ -812,13 +813,42 @@ final class applycoupon_form_test extends \advanced_testcase {
     }
 
     /**
+     * A request without the session key of the user, like a link from another site, applies nothing.
+     * @covers ::process_coupon_data
+     */
+    public function test_coupon_action_page_needs_sesskey(): void {
+        $this->resetAfterTest();
+        config::make()->coupons = implode(',', [fixed::TYPE, category::TYPE]);
+        $user = $this->getDataGenerator()->create_user();
+        $this->setUser($user);
+        generator::create_coupon_record(code: 'TOPUPFIXED', type: 'fixed', value: 40.0, maxusage: 10);
+
+        try {
+            $this->submit_topup_coupon('TOPUPFIXED', 'wrongkey');
+            $this->fail('The coupon was applied with a wrong session key.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('invalidsesskey', $e->errorcode);
+        } finally {
+            $_POST = [];
+        }
+
+        $this->assertEquals(0, (new balance($user->id))->get_main_balance());
+    }
+
+    /**
      * Submit a coupon through the action page the way the top up form of the wallet page does.
      * @param string $code
+     * @param string|null $sesskey null for the session key of the current user
      * @return moodle_url the address the page redirects to
      */
-    protected function submit_topup_coupon(string $code): moodle_url {
+    protected function submit_topup_coupon(string $code, ?string $sesskey = null): moodle_url {
         global $CFG, $PAGE;
-        $_POST = ['coupon' => $code, 'submitcoupon' => 1, 'url' => '/enrol/wallet/wallet.php'];
+        $_POST = [
+            'coupon'       => $code,
+            'submitcoupon' => 1,
+            'url'          => '/enrol/wallet/wallet.php',
+            'sesskey'      => $sesskey ?? sesskey(),
+        ];
         $redirect = null;
         include("{$CFG->dirroot}/enrol/wallet/actions/coupon_action.php");
         $_POST = [];
