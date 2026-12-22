@@ -53,6 +53,10 @@ class discount_tiers implements named_templatable, renderable {
         $records = ($catid < 0) ? rules::get_all_available_discount_rules() : rules::get_current_discount_rules($catid);
 
         foreach ($records as $record) {
+            if ($record->percent >= 100) {
+                // Never applied, see discount_rules.
+                continue;
+            }
             $this->rules[(int)($record->category ?? 0)][] = $record;
         }
     }

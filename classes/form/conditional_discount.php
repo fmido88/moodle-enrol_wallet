@@ -109,7 +109,7 @@ class conditional_discount extends moodleform {
     public function validation($data, $files) {
         $errors = [];
 
-        if ($data['percent'] > 100 || $data['percent'] < 0) {
+        if ($data['percent'] >= 100 || $data['percent'] < 0) {
             $errors['percent'] = get_string('percent_error', 'enrol_wallet');
         }
 
