@@ -29,6 +29,10 @@ Feature: Bulk edit the wallet enrolment instances
     Given the following "enrol_wallet > instances" exist:
       | course shortname | cost | name       |
       | C1               | 70   | Paid entry |
+    And the following "core_payment > payment accounts" exist:
+      | name      | gateways |
+      | Account 1 | paypal   |
+    And the wallet enrolment of course "C1" has account "Account 1", "25" maximum users and "30" days duration
     And I log in as "admin"
     And I am on the "enrol_wallet > Bulk instances" page
     When I set the field "courses[]" to "Category 1: Course 1"
@@ -36,3 +40,4 @@ Feature: Bulk edit the wallet enrolment instances
     Then I should see "1 enrol instances has been updated AND 0 has been created."
     And course "C1" should have "1" wallet enrolment instances
     And the wallet enrolment of course "C1" should be "enabled" with cost "70" and name "Paid entry"
+    And the wallet enrolment of course "C1" should have account "Account 1", "25" maximum users and "30" days duration

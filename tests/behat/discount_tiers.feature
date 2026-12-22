@@ -18,10 +18,10 @@ Feature: See the conditional discounts when topping up
       | 200  | 25      |
     And I log in as "student1"
     When I am on the "enrol_wallet > Wallet" page
-    Then I should see "10% off"
-    And I should see "Receive 100 USD"
-    And I should see "Pay only 90 USD"
-    And I should see "You save 10 USD"
-    And I should see "25% off"
-    And I should see "Pay only 150 USD"
-    And I should see "Best offer"
+    Then I should see "10% off" in the "#linktopup" "css_element"
+    And I should see "Receive 100 USD" in the "#linktopup" "css_element"
+    And I should see "Pay only 90 USD" in the "#linktopup" "css_element"
+    And I should see "You save 10 USD" in the "#linktopup" "css_element"
+    And I should see "25% off" in the "#linktopup" "css_element"
+    And I should see "Pay only 150 USD" in the "#linktopup" "css_element"
+    And I should see "Best offer" in the "#linktopup" "css_element"

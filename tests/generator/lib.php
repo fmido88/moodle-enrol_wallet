@@ -71,6 +71,17 @@ class enrol_wallet_generator extends component_generator_base {
     }
 
     /**
+     * Forget the config values cached in this process. In Behat the site is reset between the scenarios
+     * and the settings change from the browser, which this process does not notice.
+     *
+     * @return void
+     */
+    public function reset_config_cache(): void {
+        $store = new ReflectionProperty(config::class, 'store');
+        $store->setValue(config::make(), new stdClass());
+    }
+
+    /**
      * Credit the wallet of a user through the real API, so the ledger and the balance agree.
      * Safe to use in Behat.
      *
@@ -78,6 +89,7 @@ class enrol_wallet_generator extends component_generator_base {
      * @return void
      */
     public function create_wallet_balance(array $data): void {
+        $this->reset_config_cache();
         $config = config::make();
         $category = (int)($data['categoryid'] ?? 0);
 
@@ -139,6 +151,7 @@ class enrol_wallet_generator extends component_generator_base {
         global $CFG, $DB;
         require_once($CFG->dirroot . '/enrol/wallet/lib.php');
 
+        $this->reset_config_cache();
         $plugin = enrol_wallet_plugin::get_plugin();
         $params = ['enrol' => 'wallet', 'courseid' => $data['courseid']];
         $instances = $DB->get_records('enrol', $params, 'id ASC');

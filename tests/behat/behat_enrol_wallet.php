@@ -41,6 +41,15 @@ use enrol_wallet\local\wallet\balance;
  */
 class behat_enrol_wallet extends behat_base {
     /**
+     * The site was reset, forget the settings of the previous scenario.
+     *
+     * @BeforeScenario @enrol_wallet
+     */
+    public function reset_wallet_config_cache(): void {
+        behat_util::get_data_generator()->get_plugin_generator('enrol_wallet')->reset_config_cache();
+    }
+
+    /**
      * Resolve the pages of the plugin for the step 'I am on the "enrol_wallet > <page>" page'.
      *
      * @param  string     $page Wallet, Transfer, Offers, Charge, Transactions or Bulk instances
@@ -144,6 +153,47 @@ class behat_enrol_wallet extends behat_base {
 
         if ($actualstatus !== $status || abs($instance->cost - $cost) > 0.001 || (string)$instance->name !== $name) {
             $this->fail("The wallet instance is {$actualstatus}, cost {$instance->cost}, name '{$instance->name}'.");
+        }
+    }
+
+    /**
+     * Set the payment account, the maximum enrolled users and the duration of the wallet instance of a course.
+     *
+     * @Given the wallet enrolment of course :shortname has account :account, :max maximum users and :days days duration
+     * @param string $shortname course short name
+     * @param string $account   name of an existing payment account
+     * @param int    $max
+     * @param int    $days
+     */
+    public function the_wallet_enrolment_has_limits(string $shortname, string $account, int $max, int $days): void {
+        global $DB;
+
+        $DB->update_record('enrol', (object)[
+            'id'          => $this->get_wallet_instance($shortname)->id,
+            'customint1'  => $DB->get_field('payment_accounts', 'id', ['name' => $account], MUST_EXIST),
+            'customint3'  => $max,
+            'enrolperiod' => $days * DAYSECS,
+        ]);
+    }
+
+    /**
+     * Check the payment account, the maximum enrolled users and the duration of the wallet instance of a course.
+     *
+     * @Then the wallet enrolment of course :shortname should have account :account, :max maximum users and :days days duration
+     * @param string $shortname course short name
+     * @param string $account   name of an existing payment account
+     * @param int    $max
+     * @param int    $days
+     */
+    public function the_wallet_enrolment_should_have_limits(string $shortname, string $account, int $max, int $days): void {
+        global $DB;
+
+        $instance = $this->get_wallet_instance($shortname);
+        $actual = [(int)$instance->customint1, (int)$instance->customint3, (int)$instance->enrolperiod];
+        $accountid = (int)$DB->get_field('payment_accounts', 'id', ['name' => $account], MUST_EXIST);
+
+        if ($actual !== [$accountid, $max, $days * DAYSECS]) {
+            $this->fail('The account, maximum users and duration of the wallet instance are ' . implode(', ', $actual) . '.');
         }
     }
 

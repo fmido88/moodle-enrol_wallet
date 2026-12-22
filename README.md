@@ -21,7 +21,7 @@ There are two wallet sources (setting `Wallet source`):
 
 ## Other wallet plugins ##
 
-* [auth_wallet](https://github.com/fmido88/moodle-auth_wallet): self registration with a fee paid from the wallet.
+* [auth_wallet](https://github.com/fmido88/moodle-auth_wallet): self registration confirmed by a minimum wallet balance or a fee, and/or by email.
 * [availability_wallet](https://github.com/fmido88/moodle-availability_wallet): pay from the wallet to access an activity or a section.
 * [block_wallet](https://github.com/fmido88/moodle-block_wallet): show the balance and top up options in a block.
 
