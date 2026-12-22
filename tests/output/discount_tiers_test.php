@@ -77,12 +77,6 @@ final class discount_tiers_test extends \advanced_testcase {
         $this->assertStringContainsString('enrol-wallet-discounts-container', $html);
         $this->assertStringContainsString('data-catid="0"', $html);
 
-        // A rule of 100% is never applied.
-        $DB->set_field('enrol_wallet_cond_discount', 'percent', 100, ['cond' => 250]);
-        $data = (new discount_tiers(0))->export_for_template($PAGE->get_renderer('core'));
-        $this->assertCount(1, $data['groups'][0]['tiers']);
-        $this->assertEquals(20, \enrol_wallet\local\discounts\discount_rules::get_applied_discount(300, 0));
-
         $this->assertSame('enrol_wallet/discount-tiers', (new discount_tiers(0))->get_template_name($PAGE->get_renderer('core')));
     }
 }

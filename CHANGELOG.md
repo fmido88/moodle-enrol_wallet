@@ -15,7 +15,7 @@
 - A failed transfer is shown as an error in every language, and disabled conditional discounts no longer lower the price shown on the bundles.
 - The referral page works when an invited user was deleted.
 - The offers page shows the courses in its own cards (template `offers-courses`) with the image, the category and the highest discount, instead of changing the course box of the theme.
-- A conditional discount of 100% is refused, and an existing one is ignored everywhere: there would be nothing to pay.
+- The form of the conditional discounts refuses 100%, which gave a database error (the highest value is 99.99).
 - Privacy: the coupon failure counter user preference is declared and exported.
 - Moodle Plugin CI now runs Moodle 5.0, 5.1, 5.2, 5.3 and main on PHP 8.2 to 8.5 with MariaDB, MySQL and PostgreSQL (up to the latest releases).
 

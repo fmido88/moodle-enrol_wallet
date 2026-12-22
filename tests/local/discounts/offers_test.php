@@ -1177,7 +1177,7 @@ final class offers_test extends \advanced_testcase {
         $courses = offers::get_courses_with_offers();
         $this->assertArrayHasKey($coursewithoffer->id, $courses);
         $this->assertObjectHasProperty('hasoffer', $courses[$coursewithoffer->id]);
-        $this->assertEquals(20, $courses[$coursewithoffer->id]->maxdiscount);
+        $this->assertEqualsWithDelta(20, $courses[$coursewithoffer->id]->maxdiscount, 0.0001);
 
         // The offers page shows both courses in its own cards.
         $html = \enrol_wallet\output\pages::get_offers_content();

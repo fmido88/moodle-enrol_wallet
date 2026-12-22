@@ -97,9 +97,6 @@ class discount_rules {
         $i = 0;
 
         foreach ($records as $record) {
-            if ($record->percent >= 100) {
-                continue;
-            }
             $i++;
             // This element only used to pass the values to js code.
             $discountrule = (object)[
@@ -247,11 +244,6 @@ class discount_rules {
         $records = self::get_current_discount_rules($catid);
 
         foreach ($records as $record) {
-            if ($record->percent >= 100) {
-                // Not acceptable: nothing to pay, and get_the_rest() skips it too.
-                continue;
-            }
-
             if ($amount >= $record->cond && $record->percent > $discount) {
                 $discount = $record->percent;
             }
