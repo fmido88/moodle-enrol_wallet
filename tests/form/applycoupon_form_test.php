@@ -763,7 +763,7 @@ final class applycoupon_form_test extends \advanced_testcase {
 
         $_POST['coupon'] = $couponcode;
         $redirect = null;
-        include_once("{$CFG->dirroot}/enrol/wallet/actions/coupon_action.php");
+        include("{$CFG->dirroot}/enrol/wallet/actions/coupon_action.php");
 
         $this->assertInstanceOf(moodle_url::class, $redirect);
         $this->assertEmpty($redirect->param('error'), $redirect->param('error') ?? '');
