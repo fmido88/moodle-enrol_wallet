@@ -35,7 +35,8 @@
     }
 }}
 {{#hastiers}}
-<div class="enrol-wallet-tiers">
+{{! The container class and data-catid of its direct children are used by cdiscount.js to hide the other categories. }}
+<div class="enrol-wallet-tiers enrol-wallet-discounts-container">
     {{#groups}}
     <section class="enrol-wallet-tiers-group" data-catid="{{catid}}" aria-labelledby="enrol-wallet-tiers-{{catid}}">
         <h4 id="enrol-wallet-tiers-{{catid}}" class="enrol-wallet-tiers-heading">{{heading}}</h4>
