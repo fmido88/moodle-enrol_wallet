@@ -186,6 +186,12 @@ export const init = (formid, formType) => {
     }
 
     form = document.getElementById(formid);
+
+    if (!form) {
+        // The confirmation page builds the form without displaying it.
+        return;
+    }
+
     valueInput = form.querySelector("[name=value]");
     categoryInput = form.querySelector("[name=category]");
 

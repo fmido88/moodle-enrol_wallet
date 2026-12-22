@@ -56,6 +56,12 @@ function getData() {
 
 export const init = (formid) => {
     form = document.getElementById(formid);
+
+    if (!form) {
+        // The confirmation page builds the form without displaying it.
+        return;
+    }
+
     holder = form.querySelector("[data-purpose=balance-holder]");
     button = form.querySelector("[name=displaybalance]");
     userInput = form.querySelector("[name=userlist]");
