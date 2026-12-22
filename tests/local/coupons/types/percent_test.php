@@ -64,6 +64,13 @@ final class percent_test extends \advanced_testcase {
         $this->assertTrue($type->validate_coupon(area_base::make('topup'), 0));
         $this->assertSame(50.0, $type->get_discounted_value(100.0));
 
+        // The value is the discount, not the part to pay.
+        foreach ([20 => 80.0, 75 => 25.0, 100 => 0.0] as $value => $expected) {
+            $other = clone $record;
+            $other->value = $value;
+            $this->assertSame($expected, percent::make($other)->get_discounted_value(100.0));
+        }
+
         $invalidrecord = clone $record;
         $invalidrecord->value = 150;
         $this->assertFalse(percent::make($invalidrecord)->validate_coupon(area_base::make('topup'), 0));

@@ -59,7 +59,7 @@ class percent extends base {
             return 0;
         }
 
-        return $cost * $this->value / 100;
+        return max($cost - $cost * $this->value / 100, 0);
     }
 
     #[\Override()]

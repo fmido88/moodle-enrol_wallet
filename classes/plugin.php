@@ -323,7 +323,8 @@ class enrol_wallet_plugin extends enrol_plugin {
         if (!empty($coupons)) {
             foreach ($coupons as $coupon) {
                 $coupon = type_base::make($coupon);
-                $credit -= $coupon->get_discounted_value($credit);
+                // What the user paid from the refundable cost, after the value of the coupon.
+                $credit = $coupon->get_discounted_value($credit);
             }
         }
 

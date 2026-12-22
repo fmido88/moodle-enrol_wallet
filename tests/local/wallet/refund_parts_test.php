@@ -278,4 +278,46 @@ final class refund_parts_test extends \advanced_testcase {
         );
         $this->assertEquals(50, reset($tasks)->get_custom_data()->amount, 'Only the refundable money is queued.');
     }
+
+    /**
+     * The coupon types and what is refunded of a cost of 100.
+     * @return array
+     */
+    public static function coupon_refund_provider(): array {
+        return [
+            'percent discount' => ['percent', 20, 80],
+            'fixed discount'   => ['fixeddis', 30, 70],
+            'fixed value'      => ['fixed', 30, 70],
+            'free enrolment'   => ['enrol', 0, 0],
+        ];
+    }
+
+    /**
+     * The value of a used coupon is not refunded on unenrolment.
+     * @dataProvider coupon_refund_provider
+     * @param string $type     the coupon type
+     * @param float  $value    the coupon value
+     * @param float  $expected the refund
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('coupon_refund_provider')]
+    public function test_refund_after_using_a_coupon(string $type, float $value, float $expected): void {
+        global $DB;
+        $this->setup_course();
+        (new balance_op($this->student->id))->credit(100, balance_op::C_PAYMENT);
+        $wallet = enrol_wallet_plugin::get_plugin();
+        $this->assertTrue($wallet->enrol_self($this->instance, $this->student));
+        $this->assertEquals(0, (new balance_op($this->student->id))->get_total_balance());
+
+        $DB->insert_record('enrol_wallet_coupons_usage', (object)[
+            'code'       => 'USEDCODE',
+            'type'       => $type,
+            'value'      => $value,
+            'userid'     => $this->student->id,
+            'instanceid' => $this->instance->id,
+            'timeused'   => time(),
+        ]);
+        $wallet->unenrol_user($this->instance, $this->student->id);
+
+        $this->assertEqualsWithDelta($expected, (new balance_op($this->student->id))->get_total_balance(), 0.001);
+    }
 }
