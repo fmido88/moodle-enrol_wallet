@@ -936,7 +936,7 @@ class balance_op extends balance {
         }
 
         if (!empty($this->helper) && empty($this->courseid)) {
-            $this->courseid = $this->helper->courseid;
+            $this->courseid = $this->helper->get_course_id();
         }
 
         if (!empty($this->catop)) {
