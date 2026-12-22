@@ -27,7 +27,7 @@ namespace enrol_wallet\local\discounts;
 use core_course_category;
 use enrol_wallet\local\config;
 use enrol_wallet\local\utils\timedate;
-use enrol_wallet\output\discount_line;
+use enrol_wallet\output\discount_tiers;
 use enrol_wallet\output\helper;
 use stdClass;
 
@@ -248,13 +248,14 @@ class discount_rules {
     }
 
     /**
-     * Render the discount rules as a form of line divided by the rules.
+     * Render the discount rules as tier cards (the offers page and the top up form).
      * @param  int    $catid -1 for all rules, 0 site rules only or category id for the rules
      *                       in specific category
      * @return string
      */
     public static function get_the_discount_line(int $catid = 0): string {
-        return helper::get_wallet_renderer()->render(new discount_line($catid));
+        // Trimmed so that no rules gives an empty string, callers check it to show the section heading.
+        return trim(helper::get_wallet_renderer()->render(new discount_tiers($catid)));
     }
 
     /**
