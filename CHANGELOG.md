@@ -6,6 +6,7 @@
 - Refund on unenrolment after using a coupon (6.2.1 and 6.2.2): the user gets back what was really paid. A free enrolment coupon was refunded with the full price.
 - Tellers are displayed to all users on the top up options, not only to users who can charge wallets themselves.
 - Applying a coupon needs the session key, so a link from another site cannot do it.
+- Paying for an activity or a section through the wallet API no longer stops with a PHP error.
 - A failed operation leaves no transaction id and no half written ledger rows.
 - Coupons: a limited coupon can no longer be used past its limit by simultaneous requests, the use counter counts every use, repeated wrong codes are throttled (5 failures in 15 minutes), codes are generated with a secure random source, and codes typed with spaces or the `-` / `_` separators are resolved.
 - Category coupons credit the coupon's category, other coupons credit the main balance, and an area that cannot take a coupon makes it invalid instead of valid.
