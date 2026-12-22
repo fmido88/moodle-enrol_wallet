@@ -554,13 +554,12 @@ class balance_op extends balance {
 
             case self::D_CM_ACCESS:
                 $helper = $this->helper ?? new cm($thingid, $this->userid);
-                $module = $helper->cm;
                 $course = $helper->get_course();
                 $this->courseid = $course->id;
                 $name = $course->fullname;
                 $name .= ': ';
                 $name .= get_string('module', 'availability_wallet');
-                $name .= '(' . $module->name . ')';
+                $name .= '(' . $helper->get_name() . ')';
                 $description = get_string('debitdesc', 'availability_wallet', $name);
                 break;
 

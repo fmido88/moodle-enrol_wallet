@@ -1259,4 +1259,47 @@ final class balance_op_test extends \advanced_testcase {
         $op->reset_balance();
         $this->assertEquals(800, $op->get_total_balance());
     }
+
+    /**
+     * A debit for the access of an activity or a section says which one, without warnings.
+     *
+     * @covers ::debit
+     * @return void
+     */
+    public function test_debit_description_of_activity_and_section_access(): void {
+        global $DB;
+
+        if (!\core_component::get_component_directory('availability_wallet')) {
+            $this->markTestSkipped('The description strings belong to availability_wallet, which is not installed.');
+        }
+        $this->resetAfterTest();
+
+        $generator = $this->getDataGenerator();
+        $user = $generator->create_user();
+        $course = $generator->create_course(['fullname' => 'Physics', 'numsections' => 2]);
+        $page = $generator->create_module('page', ['course' => $course->id, 'name' => 'Paid lesson']);
+        $params = ['course' => $course->id, 'section' => 1];
+        $DB->set_field('course_sections', 'name', 'Paid chapter', $params);
+        $sectionid = $DB->get_field('course_sections', 'id', $params, MUST_EXIST);
+        rebuild_course_cache($course->id, true);
+
+        $this->setUser($user);
+        $op = new balance_op($user->id);
+        $op->credit(100);
+
+        $cases = [
+            [balance_op::D_CM_ACCESS, (int)$page->cmid, 'Paid lesson'],
+            [balance_op::D_SECTION_ACCESS, (int)$sectionid, 'Paid chapter'],
+        ];
+
+        foreach ($cases as [$for, $thingid, $name]) {
+            $op = new balance_op($user->id);
+            $this->assertTrue($op->debit(10, $for, $thingid));
+
+            $description = $DB->get_field('enrol_wallet_transactions', 'descripe', ['id' => $op->get_transaction_id()]);
+            $this->assertStringContainsString('Physics', $description);
+            $this->assertStringContainsString($name, $description);
+            $this->assertDebuggingNotCalled();
+        }
+    }
 }
