@@ -1,7 +1,11 @@
 # Wallet Enrollment for Moodle #
 ==========
-## Unreleased (after 6.2.6) ##
+## V 6.3.0 ##
 - Every money operation (debit, credit, restore, turn to non-refundable) now runs in one database transaction under a row lock on the user's balance, so concurrent requests can no longer overdraw or lose an update. Amounts are rounded once, to 3 decimals.
+- Percentage discount coupons (6.2.1 and 6.2.2): the discount and the part to pay were swapped, so a coupon of 20% took 80% off. The coupon now takes exactly its percentage off.
+- Refund on unenrolment after using a coupon (6.2.1 and 6.2.2): the user gets back what was really paid. A free enrolment coupon was refunded with the full price.
+- Tellers are displayed to all users on the top up options, not only to users who can charge wallets themselves.
+- Applying a coupon needs the session key, so a link from another site cannot do it.
 - A failed operation leaves no transaction id and no half written ledger rows.
 - Coupons: a limited coupon can no longer be used past its limit by simultaneous requests, the use counter counts every use, repeated wrong codes are throttled (5 failures in 15 minutes), codes are generated with a secure random source, and codes typed with spaces or the `-` / `_` separators are resolved.
 - Category coupons credit the coupon's category, other coupons credit the main balance, and an area that cannot take a coupon makes it invalid instead of valid.
@@ -19,6 +23,8 @@
 - The form of the conditional discounts refuses 100%, which gave a database error (the highest value is 99.99).
 - Privacy: the coupon failure counter user preference is declared and exported.
 - Moodle Plugin CI now runs Moodle 5.0, 5.1, 5.2, 5.3 and main on PHP 8.2 to 8.5 with MariaDB, MySQL and PostgreSQL (up to the latest releases).
+- Paying for the access of an activity no longer reads a missing property, the transaction description now shows the activity name.
+- Add Behat features (enrolment, charging, coupon top up, transfer, offers, conditional discounts, bulk edit) and the data generator entities `enrol_wallet > balances`, `coupons`, `instances` and `discount rules`; Moodle Plugin CI now runs Behat.
 
 ## V 6.2.6 ##
 - Add `coupons::release_usage` and the `coupon_released` event, and let other components register coupon types by hook.

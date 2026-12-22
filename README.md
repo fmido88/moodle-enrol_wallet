@@ -1,194 +1,70 @@
 # Wallet Enrollment for Moodle #
-==========
+
+[![Moodle Plugin CI](https://github.com/fmido88/moodle-enrol_wallet/actions/workflows/moodle-ci.yml/badge.svg)](https://github.com/fmido88/moodle-enrol_wallet/actions/workflows/moodle-ci.yml)
 
 ## Wallet Enrollment ##
 by Mo. Farouk
 
-This plugin adds a wallet system to moodle, and users can enrol to courses using their credit.
+This plugin adds a wallet system to Moodle. Users can enrol themselves in courses with their wallet balance, top up the wallet with coupons or payment gateways, and pay part or all of a course directly.
 
-This enrollment method allow the user to enrol themselves into courses using wallet credit or using payments gateways in addition to using coupons for direct enrollment, charging wallet or get discounts.
+There are two wallet sources (setting `Wallet source`):
 
-Admin can define either to totally use moodle for the wallet system and coupons, or use an existence Tera wallet (in a woocommerce).
+* **Internal Moodle wallet**: balances, transactions and coupons are all stored in Moodle.
+* **External Tera wallet (WooWallet) on WordPress with WooCommerce**: balances and coupons come from WooCommerce, and users are also created in WordPress. See [Moo-Wallet](#moo-wallet).
 
-So there is two options:
-* Using Moodle as source for wallet: this allow all transaction to done internally on moodle site including the balance and coupon data.
-* Using wordpress with woocommerce and Treawallet as wallet source: now you use the futures of woocommerce including coupons and wallet balance, also it creates users in wordpress automatically with the same email.
+## Requirements ##
 
-## Features : ##
+* Moodle 5.0 to 5.3 (`main` is also tested).
+* PHP 8.2 or later (8.3 or later for Moodle 5.2 and newer).
+* MariaDB, MySQL or PostgreSQL.
+* The `enrol_manual` plugin (part of Moodle).
 
-1. Enrollment using wallet balance.
-    * Manager creates a course and decide the cost for it.
-    * Users can enrol themselves with their credit and the cost deducted from their wallets.
+## Other wallet plugins ##
 
-2. Charging wallet by manager (or users with capability) for other users.
-    * By default site managers has the capability to add or deduct from a user's wallet balance.
-    * Admin can change these capability "enrol/wallet:creditdebit" or grant it to any role.
+* [auth_wallet](https://github.com/fmido88/moodle-auth_wallet): self registration with a fee paid from the wallet.
+* [availability_wallet](https://github.com/fmido88/moodle-availability_wallet): pay from the wallet to access an activity or a section.
+* [block_wallet](https://github.com/fmido88/moodle-block_wallet): show the balance and top up options in a block.
 
-3. Topping up wallet by users using coupons or payments gateways.
-    * Users can charge their wallets by themselves using payments gateways available.
-    * Also can use fixed value coupons to do that.
-    * Users can review their balance from profile page and topping up their wallets.
+## Features ##
 
-4. Direct enrol using coupons or payment gateways.
-    * In addition to enrol using wallet credit, user's can be direct enrol themselves using a coupon code it is a 100% discount or fixed with value greater than the course cost.
-    * If the coupon with fixed value greater than the course cost, the remaining value will be added to the user's balance.
-    * Also if there is payment gateway enabled they can enrol to the course by direct payment.
-    * If the user already have a balance for example 20 USD, and the course cost 100 USD, so he will have to pay only 80 to get enrolled and the 20 will be deducted from his balance.
+**Enrolment**
 
-5. Cashback student when purchase a course (optional).
-    * Admin can enable a cashback program, so when a user pay for a course, a percentage amount from what he paid will be return to his wallet.
+* Self enrolment paid from the wallet balance. The charge and the enrolment are one atomic step.
+* Direct enrolment with coupons or a payment gateway. If the balance is not enough, the user can pay only the missing part.
+* Several wallet instances in one course, with different costs, roles and durations.
+* Restrictions per instance: cohort, required enrolment in other courses, and availability restrictions.
+* Optional self un-enrolment, with refund of the paid amount (fee and grace period can be set).
+* Repurchase of a course after the enrolment ends, with discounts for the second and third purchase.
 
-6. Awarding students in a given course if they completed the course with high mark (optional).
-    * Encourage your students by awarding them for completing a course.
-    * In each course, the course creator can enable awarding program with a certain condition and amount.
-    * For example set the condition for 80, means that only students completed the course with 80% or more of the full mark of the course will get awarded.
-    * Setting up the value for 0.2 USD for awarding means that for every raw mark the student get above the condition will add 0.2 to his wallet (student grade is 900 out of max grade for the course 1000, this is a 100 grade above the condition, so 20 USD award added to his wallet).
+**Wallet**
 
-7. Referral Program.
-    * You can enable referral program in the website.
-    * Users can send their referral code or url to new user and both gets a referral gift.
-    * Referral gift is in hold state until the new user get enrolled in at least one course.
-    * Admin can choose what is the enrolment method able to release the hold gift.
-    * Times users can use their referral code can be limited by a maximum value.
+* Top up with fixed value coupons or payment gateways, including quick top up bundles.
+* Managers can credit, debit or reset the wallet of other users, with a reason saved in the transaction.
+* Category balances: money can be limited to the courses of one category.
+* Refundable and non-refundable balance. A refundable credit becomes non-refundable after the grace period.
+* Transfer of balance to another user by email, with an optional fee.
+* Optional borrowing (negative balance) for users who meet the conditions.
+* Low balance notice and a notification for every transaction.
+* Transaction and balance reports.
 
-8. Generate coupons with limiting the usage, and time.
-    * If you use moodle as a wallet source, you can add a coupon manually or generate any number you need of coupons.
-    * Coupons could be of type fixed of percent.
-    * Determine the interval of time at which the coupon could be used or just anytime.
-    * Determine the maximum usage for each coupon.
-    * Only users with capability "enrol/wallet:createcoupon" could generate coupons and with "enrol/wallet:deletecoupon" can delete coupons.
-    * Editing coupons is not an option now but I'll try to add it in the future.
-    * You can choose the length of random coupon, the type of characters in the generated random coupon (lowercase, uppercase and digits).
+**Discounts and programs**
 
-9. Admin can switch to use woocommerce Tera wallet and woocommerce coupons.
-    * If you use woocommerce as a wallet source, so you can't use moodle coupons.
-    * Instate you use woocommerce coupons so you can generate and create it their.
+* Coupons: fixed value, percentage discount, fixed discount, category and enrol coupons, limited by number of uses (total and per user), dates, category and courses. Coupons can be created one by one, generated in bulk, uploaded from a CSV file and edited.
+* Conditional discounts: pay less than the value you receive when you top up enough. The top up page and the offers page show them as cards.
+* Offers on courses: by time, by enrolment in other courses, by number of courses in a category, by profile field and by location. An offers page lists the courses with offers and free courses.
+* A custom profile field can give a user a percentage discount on all courses.
+* Cashback, awards for good grades on course completion, referral program and a gift for new users.
 
-10. Cohorts restrictions.
-    * In each enrol_wallet instance, course creator can decide if only users in a certain course can enrol (using any of previous methods) or not.
+**Administration**
 
-11. Another course enrollment restriction.
-    * Course creator can decide to restrict using wallet enrollment so only users enrolled in a set of other selected courses can enrol themselves in this course.
-    * Also the creator can select a set of 10 courses in example, and set number of of required courses 5 for example, so the user must be enrolled at least in five courses from the 10 selected.
+* Bulk edit of the wallet instances of many courses, and bulk edit of user enrolments.
+* Migration from the `enrol_credit` plugin.
+* Events for wallet operations and coupons.
+* Web services, also available in the official mobile service.
 
-12. Configure self-unenrol option.
-    * Enable or disable the ability for users to unenrol themselves.
-    * Can enable with period condition.
+Money operations (credit, debit, refund, transfer) run in one database transaction under a row lock on the user balance, amounts are rounded to 3 decimals, and each change is written to the transactions ledger. Wrong coupon codes are throttled.
 
-13. Display the transactions of wallet.
-    * Users with capability "enrol/wallet:transactions" can see all wallet transaction can review any transaction in the website.
-    * Other user can see only their own transactions.
-    * Using Wallet Balance block plugin to allow users to see their balance anywhere and recharge it by payment.
-
-14. Optional ability to transfer credit between users.
-    * Admin can enable the option for users to transfer credit to each other by email.
-    * The capability enrol/wallet:transfer is set to all users by default, can be altered by admin.
-    * A transfer fee can be set.
-    * Admin can configure if the fee deducted from the sender balance or from the receiver balance.
-
-15. Bulk edit all enrollments in selected courses.
-    * Their is an option for admins to edit all users enrollments in selected courses in bulk from a central place.
-
-16. Bulk edit all wallet enrolment instances in selected courses.
-    * Admins can edit all wallet enrolment instances in all or selected courses from a central place.
-
-17. Enable gifts as wallet credits upon creation of a user.
-    * From settings, admins can enable new user gift program.
-    * This gives new users a balance in their wallet as a gift for joining the website.
-
-18. Discounts on courses for specific users depend on custom profile field.
-    * Want to give certain student a discount 50%? Or another student want to give him courses for free?
-    * If yes, create a custom profile field and make it locked, also invisible if needed.
-    * In wallet enrolment setting, select this field as a discount field.
-    * Users with 20 in this field will get 20% discount in all courses.
-    * Users with 100 or 'free' in this field will get courses for free.
-
-19. Conditional discounts.
-    * In the latest version a conditional discount rules added.
-    * Admin can enable or disable conditional discounts.
-    * Conditional discount applied for charging the wallet only.
-    * Add a rule which is an amount for charging wallet, if the user charge their wallet with a value exceed the rule, the discount applied.
-    * Decide the percentage amount for this discount.
-    * Discount appear on confirmation when user top-up their wallet using payment along with the refund policy (if admin left it blank nothing appears).
-    * Also discount appear to users with capability 'creditdebit' as a final calculated value when they try to recharge other user wallet.
-
-20. Manual refunding and Policy.
-    * Admins can customize a refunding policy to display it to users.
-    * Users can see how much of their wallet balance is refundable.
-    * All gifts, cashback, credit from discount and awards are not refundable.
-    * Admin can set a grace time period for refunding, after this time is over the balance turn to be nonrefundable (14 days by default).
-    * Setting grace period to 0 means that is no grace period and no transformations for the balance.
-    * If Admin unchecked 'enable refund' so all balance now on will be nonrefundable.
-
-21. Auto refund upon unenrol.
-    * Enable or disable refunding users by unenrol.
-    * Conditions like grace period could be configured.
-    * Unenrol deduction fee can be configured.
-
-22. Notifications for every transaction.
-    * Users gets a notifications for every debit or credit type of transaction in their wallet.
-    * Admins can change the way users get notify from messages setting.
-
-23. Low balance notice.
-    * Display a warning notice to the user in case of low balance.
-    * This is optional and admin can decide the minimum balance to call it a low balance.
-
-24. Events.
-    * Almost any action in this plugin triggers its own event.
-    * Transactions events: with every credit or debit action to users wallet.
-    * Using coupon: if a coupon used it triggers its own event.
-    * Cashback: if a user receive a cashback.
-    * Award: If a user get a high mark in a course and receive award for it.
-    * Gift: If a new user get gifted.
-These events helps administrators or managers to track the wallet workflow.
-
-25. Enhanced security.
-    * In the latest version, connection to wordpress is secure using encrypted data.
-    * Also using shared secret key which the admin must match those in moodle and wordpress in order for secure connection.
-
-26. Login and logout to wordpress.
-    * When a user login or logout from moodle website, automatically logged in or out from wordpress website.
-    * Admin can disable this option of course.
-
-27. Auto create wordpress user.
-    * only active if the wallet source is wordpress.
-    * Creating new user in wordpress website with same username and password.
-    * Update the password automatically when updated in moodle.
-    * Updating another user data not available yet in current version.
-
-28. (NEW) Adding availability restrictions to enrollment instances.
-    * Use availability restriction plugins to restrict enrolment.
-
-29. Enable repurchasing.
-    * Choose if users could repurchase the course after enrolment duration ended.
-    * Add discounts on second and third purchasing.
-
-30. (New) Admins can switch from (enrollments using course credit) plugin.
-    * With one click migrate credits, user enrollments and enrol instances from credit enrolment plugin to this one.
-
-31. (New) Offers.
-    * Make course purchase offers and discount based on time, other course enrolments and more.
-
-# Wallet block #
-
-Also you can install block_wallet to display the balance for the user.
-
-In addition the block give the ability for users to top-up their wallet using fixed value coupon or using payment gateways.
-And a link to see their wallet transaction history.
-
-And for managers it allow them to credit or debit any user.
-
-# Moo-Wallet #
-
-If you welling to use existence Tera-wallet in woocommerce, you can download a wordpress plugin (moo-wallet) from here:
-https://github.com/fmido88/moo-wallet/archive/refs/heads/main.zip
-
-This wordpress lite plugin connects enrol_wallet plugin in moodle with wordpress site.
-Install it in wordpress and enable it.
-Make sure that you have Tera wallet plugin in wordpress.
-Now you can use woocommerce coupons and tera wallet, users can charge their wallets from woocommerce or from moodle.
-
-# Installing via uploaded ZIP file #
+## Installing via uploaded ZIP file ##
 
 1. Log in to your Moodle site as an admin and go to _Site administration >
    Plugins > Install plugins_.
@@ -196,14 +72,7 @@ Now you can use woocommerce coupons and tera wallet, users can charge their wall
    extra details if your plugin type is not automatically detected.
 3. Check the plugin validation report and finish the installation.
 
-# Requirements and testing #
-
-* Moodle 5.0 or later (5.0, 5.1, 5.2, 5.3 and `main` are tested), PHP 8.2 or later (8.3 or later for Moodle 5.2+ and `main`).
-* Databases: MariaDB, MySQL and PostgreSQL.
-* The GitHub workflow `Moodle Plugin CI` (moodle-plugin-ci) runs lint, code style, PHPDoc, mustache, grunt and PHPUnit on every push and pull request, across PHP 8.2 - 8.5, MariaDB 10.11 - 12, MySQL 8.4 - 9 and PostgreSQL 16 - 18.
-* Money operations (credit, debit, refund, transfer) are atomic and row locked, amounts are rounded to 3 decimals, and every change is written to the transactions ledger.
-
-# Installing manually #
+## Installing manually ##
 
 The plugin can be also installed by putting the contents of this directory to
 
@@ -218,7 +87,88 @@ Alternatively, you can run
 
 to complete the installation from the command line.
 
-# License #
+## Settings ##
+
+Settings are in _Site administration > Plugins > Enrolments > Wallet enrolment_.
+
+| Group | Settings |
+|---|---|
+| Wallet source | Internal or WordPress wallet. For WordPress: URL, secret key and login/logout of the user in WordPress. |
+| General | What happens when an enrolment expires and when to notify, number of allowed instances per course, self un-enrolment and its time limits, show price on the enrol icon, "My wallet" in the navigation bar, offers link on the front page and in the primary navigation. |
+| Repurchase | Allow buying a course again, with the first and second repurchase discounts. |
+| Low balance | Show a notice and set the minimum balance. |
+| Payments and currency | Payment account, currency or a custom currency and its code. |
+| Category balance | Keep a separate balance for each category, usable only there, next to the site balance (Moodle wallet source only). |
+| Coupons | Which coupon types are allowed. No type selected means coupons are off. |
+| Refunds | Refund on un-enrolment (grace period, fee, policy text), manual refund policy, enable refunds and the grace period. |
+| Teller men | Users with the credit capability to list as a way to top up. |
+| Transfer | Enable transfer to other users, minimum amount, fee percentage and whether the sender or the receiver pays the fee. |
+| Discounts | Enable conditional discounts, how several discounts are combined, and the profile field used as a discount. |
+| Cashback | Enable and set the percentage. |
+| New users gifts | Enable and set the gift value. |
+| Awards program | Allow course creators to set awards in their courses. |
+| Borrowing | Enable borrowing and the number of transactions and period required. |
+| Referrals | Enable, gift amount, maximum number of referrals and the enrolment methods which release the gift. |
+| Restrictions | Enable restrictions and choose the availability plugins. |
+| Instance defaults | Add the instance to new courses, status, new enrolments, role, duration, expiry notification, inactivity un-enrolment, maximum enrolled users, welcome message and awards. |
+
+## Capabilities ##
+
+| Capability | Default roles | Allows |
+|---|---|---|
+| `enrol/wallet:config` | manager, editing teacher | Configure wallet instances |
+| `enrol/wallet:manage` | manager, editing teacher | Manage enrolled users |
+| `enrol/wallet:unenrol` | manager, editing teacher | Un-enrol users |
+| `enrol/wallet:unenrolself` | student | Un-enrol yourself |
+| `enrol/wallet:enrolself` | authenticated user | Purchase a course |
+| `enrol/wallet:bulkedit` | manager, editing teacher | Bulk edit pages |
+| `enrol/wallet:creditdebit` | manager | Credit and debit other users |
+| `enrol/wallet:transfer` | authenticated user | Transfer balance to another user |
+| `enrol/wallet:transaction` | manager | View all transactions (others see only their own) |
+| `enrol/wallet:viewotherbalance` | manager | View the balance of others |
+| `enrol/wallet:viewcoupon` | manager | View coupons and their usage |
+| `enrol/wallet:createcoupon` | manager | Create and upload coupons |
+| `enrol/wallet:editcoupon` | manager | Edit coupons |
+| `enrol/wallet:deletecoupon` | manager | Delete coupons |
+| `enrol/wallet:downloadcoupon` | manager | Download coupons |
+
+## How to use ##
+
+1. Enable the plugin in _Site administration > Plugins > Enrolments > Manage enrol plugins_.
+2. In the settings, choose the wallet source and the currency. To sell balance online, set a payment account.
+3. In a course, go to _Participants > Enrolment methods_, add or edit the wallet instance and set its cost. New courses get an instance automatically when that setting is on.
+4. Give users credit: use the charging page in the _Extra by wallet enrollments_ admin category, coupons, or let users top up themselves on the wallet page (`/enrol/wallet/wallet.php`).
+5. The student opens the course, checks the cost, presses _Purchase_ and confirms.
+6. To edit many courses at once, use _Wallet enrol instances bulk edit_ in the _Extra by wallet enrollments_ admin category. Empty fields and "no change" keep the present values.
+
+## Privacy ##
+
+The plugin implements the Moodle privacy API. It stores data about the wallet balance, transactions, items, awards, coupon usage, referrals, held gifts, conditional discounts edited by a user and a counter of failed coupon attempts. With the WordPress source, user data is also sent to the WordPress site.
+
+## Tests ##
+
+The plugin has PHPUnit tests and Behat features (tag `@enrol_wallet`). From the Moodle root:
+
+    $ vendor/bin/phpunit --testsuite enrol_wallet_testsuite
+    $ vendor/bin/behat --config /path/to/behatdata/behatrun/behat/behat.yml --tags=@enrol_wallet
+
+The GitHub workflow `Moodle Plugin CI` (moodle-plugin-ci) runs lint, code style, PHPDoc, validation, mustache, grunt, PHPUnit and Behat on every push and pull request, across Moodle 5.0 to 5.3 and `main`, PHP 8.2 to 8.5, MariaDB, MySQL and PostgreSQL.
+
+## Wallet block ##
+
+You can install block_wallet to display the balance to the user. The block lets users top up their wallet with fixed value coupons or payment gateways and links to their transaction history. Managers can credit or debit users from it.
+
+## Moo-Wallet ##
+
+If you want to use the existing Tera wallet in WooCommerce, you can download a WordPress plugin (moo-wallet) from here:
+https://github.com/fmido88/moo-wallet/archive/refs/heads/main.zip
+
+This lite WordPress plugin connects the enrol_wallet plugin in Moodle with the WordPress site.
+Install it in WordPress and enable it.
+Make sure that you have the Tera wallet plugin in WordPress.
+Then you can use WooCommerce coupons and Tera wallet, and users can charge their wallets from WooCommerce or from Moodle.
+
+## License ##
 
 2023 Mohammad Farouk <phun.for.physics@gmail.com>
 
@@ -232,4 +182,4 @@ WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
 PARTICULAR PURPOSE.  See the GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License along with
-this program.  If not, see <https://www.gnu.org/licenses/>;.
+this program.  If not, see <https://www.gnu.org/licenses/>.

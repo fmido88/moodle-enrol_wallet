@@ -14,8 +14,12 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
+use enrol_wallet\local\config;
+use enrol_wallet\local\coupons\generator as coupons_generator;
+use enrol_wallet\local\coupons\types\base as coupon_type;
 use enrol_wallet\local\entities\instance;
 use enrol_wallet\local\utils\timedate;
+use enrol_wallet\local\wallet\balance_op;
 
 /**
  * Data generator class.
@@ -64,6 +68,100 @@ class enrol_wallet_generator extends component_generator_base {
         }
 
         return new instance($instance);
+    }
+
+    /**
+     * Credit the wallet of a user through the real API, so the ledger and the balance agree.
+     * Safe to use in Behat.
+     *
+     * @param  array $data userid, balance (total to add), optional nonrefundable (part of the balance) and categoryid
+     * @return void
+     */
+    public function create_wallet_balance(array $data): void {
+        $config = config::make();
+        $category = (int)($data['categoryid'] ?? 0);
+
+        if ($category) {
+            $config->catbalance = 1;
+        }
+
+        // A conditional discount would add extra credit to the requested amount.
+        $discounts = $config->conditionaldiscount_apply;
+
+        if (!empty($discounts)) {
+            $config->conditionaldiscount_apply = 0;
+        }
+
+        $total = (float)$data['balance'];
+        $nonrefundable = min($total, (float)($data['nonrefundable'] ?? 0));
+        $parts = [[$total - $nonrefundable, true], [$nonrefundable, false]];
+
+        foreach ($parts as [$amount, $refundable]) {
+            if ($amount > 0) {
+                $operation = new balance_op((int)$data['userid'], $category);
+                $operation->credit($amount, balance_op::OTHER, 0, '', $refundable);
+            }
+        }
+
+        if (!empty($discounts)) {
+            $config->conditionaldiscount_apply = $discounts;
+        }
+    }
+
+    /**
+     * Create a coupon and enable the coupon types. Safe to use in Behat.
+     *
+     * @param  array    $data code, type, value, optional categoryid, courseids (int array) and maxusage
+     * @return stdClass the coupon record
+     */
+    public function create_wallet_coupon(array $data): stdClass {
+        config::make()->coupons = implode(',', coupon_type::get_types());
+
+        return coupons_generator::create_coupon_record(
+            code: $data['code'],
+            maxusage: (int)($data['maxusage'] ?? 0),
+            value: (float)($data['value'] ?? 0),
+            type: $data['type'],
+            category: (int)($data['categoryid'] ?? 0),
+            courses: $data['courseids'] ?? []
+        );
+    }
+
+    /**
+     * Set up the wallet enrolment instance of a course. The instance added automatically
+     * on course creation is updated, a new one is only added if the course has none.
+     * Safe to use in Behat.
+     *
+     * @param  array    $data courseid, cost, optional name and status (0 enabled, 1 disabled)
+     * @return stdClass the enrol record
+     */
+    public function create_wallet_instance(array $data): stdClass {
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/enrol/wallet/lib.php');
+
+        $plugin = enrol_wallet_plugin::get_plugin();
+        $params = ['enrol' => 'wallet', 'courseid' => $data['courseid']];
+        $instances = $DB->get_records('enrol', $params, 'id ASC');
+
+        if ($instances) {
+            $instance = reset($instances);
+        } else {
+            $id = $plugin->add_default_instance(get_course($data['courseid']));
+            $instance = $DB->get_record('enrol', ['id' => $id], '*', MUST_EXIST);
+        }
+
+        $fields = [
+            'cost'   => (float)$data['cost'],
+            'status' => (int)($data['status'] ?? ENROL_INSTANCE_ENABLED),
+        ];
+
+        if (isset($data['name'])) {
+            $fields['name'] = $data['name'];
+        }
+
+        $plugin->update_instance($instance, (object)$fields);
+
+        return $DB->get_record('enrol', ['id' => $instance->id], '*', MUST_EXIST);
     }
 
     /**
