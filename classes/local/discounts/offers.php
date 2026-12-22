@@ -869,9 +869,11 @@ class offers {
                 $final[$course->id]->free = $zero;
                 $final[$course->id]->hasoffer = !$zero;
                 $final[$course->id]->offers = [];
+                $final[$course->id]->maxdiscount = 0;
                 unset($final[$course->id]->instanceid, $final[$course->id]->customtext3, $final[$course->id]->cost);
             }
             $final[$course->id]->offers[$instanceid] = $class->format_offers_descriptions(true);
+            $final[$course->id]->maxdiscount = max($final[$course->id]->maxdiscount, $class->get_max_discount());
         }
 
         return $final;

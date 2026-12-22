@@ -393,6 +393,18 @@
     }
 }
 
+.enrol-wallet-offers-courses {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+    gap: 1rem;
+    padding-inline-start: 0;
+}
+
+.enrol-wallet-offers-courses .enrol-wallet-offers-image {
+    height: 9rem;
+    object-fit: cover;
+}
+
 /* Discount tiers: cards that wrap on small screens, logical properties so they follow the text direction. */
 .enrol-wallet-tiers .enrol-wallet-tiers-list {
     display: grid;

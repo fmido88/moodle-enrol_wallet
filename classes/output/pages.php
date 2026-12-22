@@ -18,7 +18,6 @@ namespace enrol_wallet\output;
 
 use core_course_category;
 use core_user;
-use DOMDocument;
 use enrol_wallet\local\config;
 use enrol_wallet\local\discounts\discount_rules;
 use enrol_wallet\local\discounts\offers;
@@ -295,44 +294,28 @@ class pages {
      * @return string
      */
     public static function get_offers_content() {
-        global $DB, $OUTPUT;
+        global $OUTPUT;
 
-        $renderer = helper::get_course_renderer();
+        $free = [];
+        $withoffers = [];
 
-        $courses = offers::get_courses_with_offers();
-
-        $free = '';
-        $withoffers = '';
-
-        $dom = new DOMDocument('1.0', 'UTF-8');
-        $injected = new DOMDocument('1.0', 'UTF-8');
-        libxml_use_internal_errors(true);
-
-        foreach ($courses as $course) {
-            $coursebox = $renderer->course_info_box($course);
-            $coursebox = mb_encode_numericentity($coursebox, [0x80, 0x10FFFF, 0, ~0], 'UTF-8');
-            $dom->loadHTML($coursebox);
-
-            $fragment = $dom->createDocumentFragment();
-
-            foreach ($course->offers as $offer) {
-                $offer = html_writer::div($offer, 'card-body');
-                $offer = mb_encode_numericentity($offer, [0x80, 0x10FFFF, 0, ~0], 'UTF-8');
-                $injected->loadHTML($offer);
-
-                $injectednode = $dom->importNode($injected->documentElement, true);
-                $fragment->appendChild($injectednode);
-            }
-
-            $innercoursenodes = $dom->getElementsByTagName('div');
-            $innercoursenode = $innercoursenodes->item(1);
-
-            $innercoursenode->appendChild($fragment);
+        foreach (offers::get_courses_with_offers() as $course) {
+            $category = core_course_category::get($course->category, IGNORE_MISSING);
+            $image = \core_course\external\course_summary_exporter::get_course_image($course);
+            $card = [
+                'id'          => $course->id,
+                'name'        => format_string($course->fullname, true, ['context' => \context_course::instance($course->id)]),
+                'url'         => (new moodle_url('/course/view.php', ['id' => $course->id]))->out(false),
+                'image'       => $image ?: $OUTPUT->get_generated_image_for_id($course->id),
+                'category'    => $category ? $category->get_formatted_name() : '',
+                'maxdiscount' => $course->maxdiscount > 0 ? format_float($course->maxdiscount, 2, true, true) : '',
+                'offers'      => array_values(array_filter($course->offers)),
+            ];
 
             if ($course->free) {
-                $free .= $dom->saveHTML($innercoursenode);
+                $free[] = $card;
             } else {
-                $withoffers .= $dom->saveHTML($innercoursenode);
+                $withoffers[] = $card;
             }
         }
 
@@ -370,13 +353,13 @@ class pages {
 
         if (!empty($free)) {
             $out .= $OUTPUT->heading(get_string('freecourses', 'enrol_wallet'));
-            $out .= html_writer::div($free, 'courses courses-flex-cards');
+            $out .= $OUTPUT->render_from_template('enrol_wallet/offers-courses', ['courses' => $free]);
             $out .= '<hr/>';
         }
 
         if (!empty($withoffers)) {
             $out .= $OUTPUT->heading(get_string('courseswithdiscounts', 'enrol_wallet'));
-            $out .= html_writer::div($withoffers, 'courses courses-flex-cards');
+            $out .= $OUTPUT->render_from_template('enrol_wallet/offers-courses', ['courses' => $withoffers]);
             $out .= '<hr/>';
         }
 

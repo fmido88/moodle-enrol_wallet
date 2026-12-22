@@ -1177,6 +1177,13 @@ final class offers_test extends \advanced_testcase {
         $courses = offers::get_courses_with_offers();
         $this->assertArrayHasKey($coursewithoffer->id, $courses);
         $this->assertObjectHasProperty('hasoffer', $courses[$coursewithoffer->id]);
+        $this->assertEquals(20, $courses[$coursewithoffer->id]->maxdiscount);
+
+        // The offers page shows both courses in its own cards.
+        $html = \enrol_wallet\output\pages::get_offers_content();
+        $this->assertStringContainsString('data-courseid="' . $course1->id . '"', $html);
+        $this->assertStringContainsString('data-courseid="' . $coursewithoffer->id . '"', $html);
+        $this->assertStringContainsString(get_string('offers_upto', 'enrol_wallet', 20), $html);
     }
 
     /**

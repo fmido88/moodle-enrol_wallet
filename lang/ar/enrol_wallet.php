@@ -432,6 +432,7 @@ $string['offers_pfop_isequalto'] = 'يساوي';
 $string['offers_pfop_isnotempty'] = 'غير فارغ';
 $string['offers_pfop_startswith'] = 'يبدأ بـ';
 $string['offers_time_desc'] = '{$a->discount}% خصم إن إشتركت في الكورس في الفترة من {$a->from} إلى {$a->to}';
+$string['offers_upto'] = 'خصم حتى {$a}%';
 $string['othercourserestriction'] = 'غير قادر على تسجيل نفسك في هذه المقرر إلا إذا كنت مسجلاً في هذه المقررات {$a}';
 
 $string['paymentaccount'] = 'حساب الدفع';
