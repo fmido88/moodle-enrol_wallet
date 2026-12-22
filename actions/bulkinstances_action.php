@@ -200,7 +200,8 @@ foreach ($courses as $courseid) {
         continue;
     }
 
-    $enrolinstances = enrol_get_instances($courseid, true);
+    // With the disabled ones, to update them too (or enable them again) instead of adding another instance.
+    $enrolinstances = enrol_get_instances($courseid, false);
     $count = 0;
 
     foreach ($enrolinstances as $instance) {

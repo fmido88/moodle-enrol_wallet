@@ -10,7 +10,7 @@
 - Users can no longer transfer balance to themselves.
 - The offers page and the top up form now show the conditional discounts as tier cards (renderable `discount_tiers`, template `discount-tiers`): what the user receives, pays and saves. The old `discount_line` class and `discount-line` template are kept, but a theme override of that template is no longer used by these pages.
 - Reports no longer call the deprecated `get_main_table()` on Moodle 5.3.
-- Bulk edit of instances: the page opens again, fields left empty no longer reset the payment account and the maximum enrolled users, the number of required courses and the expiry notification are saved, dates use the timezone of the user, and values of one instance no longer leak to the next one.
+- Bulk edit of instances: the page opens again, fields left empty no longer reset the payment account and the maximum enrolled users, the number of required courses and the expiry notification are saved, dates use the timezone of the user, and values of one instance no longer leak to the next one. Disabled instances are updated too, so they can be enabled again, instead of adding another instance to the course.
 - Transactions chart: each category shows its own balance (all used the first category), and the query works on PostgreSQL.
 - A failed transfer is shown as an error in every language, and disabled conditional discounts no longer lower the price shown on the bundles.
 - The referral page works when an invited user was deleted.
