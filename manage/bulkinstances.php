@@ -50,7 +50,8 @@ $PAGE->set_heading(get_string('bulk_instanceshead', 'enrol_wallet'));
 $mform = new MoodleQuickForm('bulkinstances_edit', 'post', actions::BULKINSTANCES->url());
 
 // Prepare the course selector.
-$courses = get_courses('all', 'c.sortorder ASC', 'c.id, c.fullname');
+$courses = get_courses('all', 'c.sortorder ASC', 'c.id, c.fullname, c.category');
+$options = [];
 
 foreach ($courses as $course) {
     if ($course->id == 1) {
@@ -63,9 +64,10 @@ foreach ($courses as $course) {
         continue;
     }
 
-    $catname = $category->get_nested_name(false, ':');
+    $catname = $category->get_nested_name(false, ': ');
+    $coursename = format_string($course->fullname, true, ['context' => context_course::instance($course->id)]);
 
-    $options[$course->id] = $catname . $course->fullname;
+    $options[$course->id] = "{$catname}: {$coursename}";
 }
 
 $select = $mform->addElement('select', 'courses', get_string('courses'), $options);
@@ -89,7 +91,7 @@ if (class_exists('\core_payment\helper')) {
 }
 
 if ($accounts) {
-    $accounts = ((count($accounts) > 1) ? ['' => ''] : []) + $accounts;
+    $accounts = [-1 => $nochange] + $accounts;
     $mform->addElement('select', 'customint1', get_string('paymentaccount', 'payment'), $accounts, ['optional' => true]);
 } else {
     $mform->addElement(
@@ -100,10 +102,10 @@ if ($accounts) {
     );
     $mform->addElement('hidden', 'customint1');
     $mform->setType('customint1', PARAM_INT);
+    $mform->setConstant('customint1', -1);
 }
 $mform->addHelpButton('customint1', 'paymentaccount', 'enrol_wallet');
 
-$enrol = enrol_get_plugin('wallet');
 $supportedcurrencies = options::get_possible_currencies();
 $supportedcurrencies = ['-1' => $nochange] + $supportedcurrencies;
 $mform->addElement('select', 'currency', get_string('currency', 'enrol_wallet'), $supportedcurrencies, ['optional' => true]);
@@ -184,7 +186,7 @@ if (count($cohorts) > 1) {
 } else {
     $mform->addElement('hidden', 'customint5');
     $mform->setType('customint5', PARAM_INT);
-    $mform->setConstant('customint5', 0);
+    $mform->setConstant('customint5', -1);
 }
 
 // Add course restriction options.
@@ -228,23 +230,6 @@ $mform->disabledIf('submit', 'courses[]', 'noitemselected');
 $mform->addElement('hidden', 'sesskey');
 $mform->setType('sesskey', PARAM_TEXT);
 $mform->setDefault('sesskey', sesskey());
-
-if (!empty($coursesoptions)) {
-    // Add some js code to set the value of customchar3 element for the restriction course enrolment.
-    $js = <<<'JS'
-            function restrictByCourse() {
-                var textelement = document.getElementById("wallet_customchar3");
-                var courseArray = document.getElementById("wallet_courserestriction").selectedOptions;
-                var selectedValues = [];
-                for (var i = 0; i < courseArray.length; i++) {
-                    selectedValues.push(courseArray[i].value);
-                }
-                // Set the value of the hidden input field to the comma-separated string of selected values.
-                textelement.value = selectedValues.join(",");
-            }
-        JS;
-    $mform->addElement('html', '<script>' . $js . '</script>');
-}
 
 echo $OUTPUT->header();
 

@@ -76,10 +76,11 @@ if ($customint2 >= 0) {
     $data->customint2 = $customint2;
 }
 
-$customint3 = required_param('customint3', PARAM_INT);
+// A text field: empty means no change, while cleaning it as a number would make it 0 (no limit).
+$customint3 = trim(optional_param('customint3', '', PARAM_RAW));
 
-if ($customint3 >= 0) {
-    $data->customint3 = $customint3;
+if (is_numeric($customint3) && $customint3 >= 0) {
+    $data->customint3 = (int)$customint3;
 }
 
 $customint4 = required_param('customint4', PARAM_INT);
@@ -98,17 +99,18 @@ if ($customint5 >= 0) {
     $data->customint5 = $customint5;
 }
 
-$customint6 = required_param('customint6', PARAM_INT);
+// Not submitted when the status is set to disabled.
+$customint6 = optional_param('customint6', -1, PARAM_INT);
 
 if ($customint6 >= 0) {
     $data->customint6 = $customint6;
 }
 
-$customint7 = required_param('customint6', PARAM_INT);
+$customint7 = optional_param('customint7', -1, PARAM_INT);
 $customchar3 = optional_param('customchar3', '', PARAM_TEXT);
 
 if ($customint7 >= 0 && !empty($customchar3)) {
-    $data->customint7 = $customint6;
+    $data->customint7 = $customint7;
     $data->customchar3 = $customchar3;
 }
 
@@ -147,9 +149,8 @@ if ($enrolperiod >= 0) {
 
 $expirynotify = required_param('expirynotify', PARAM_INT);
 
-if ($expirynotify < 0) {
-    $expirythreshold = -1;
-} else {
+if ($expirynotify >= 0) {
+    $data->expirynotify = $expirynotify;
     $expirythreshold = optional_param_array('expirythreshold', 0, PARAM_INT);
 
     if (!empty($expirythreshold)) {
@@ -162,26 +163,25 @@ if ($expirynotify < 0) {
 $enrolstartdate = optional_param_array('enrolstartdate', [], PARAM_INT);
 
 if (!empty($enrolstartdate)) {
-    $data->enrolstartdate = mktime(
-        $enrolstartdate['hour'],
-        $enrolstartdate['minute'],
-        0,
+    // In the timezone of the user, as the form displays it.
+    $data->enrolstartdate = make_timestamp(
+        $enrolstartdate['year'],
         $enrolstartdate['month'],
         $enrolstartdate['day'],
-        $enrolstartdate['year'],
+        $enrolstartdate['hour'],
+        $enrolstartdate['minute'],
     );
 }
 
 $enrolenddate = optional_param_array('enrolenddate', [], PARAM_INT);
 
 if (!empty($enrolenddate)) {
-    $data->enrolenddate = mktime(
-        $enrolenddate['hour'],
-        $enrolenddate['minute'],
-        0,
+    $data->enrolenddate = make_timestamp(
+        $enrolenddate['year'],
         $enrolenddate['month'],
         $enrolenddate['day'],
-        $enrolenddate['year'],
+        $enrolenddate['hour'],
+        $enrolenddate['minute'],
     );
 }
 
@@ -211,7 +211,8 @@ foreach ($courses as $courseid) {
         $data->timemodified = timedate::time();
         $count++;
         $i++;
-        $wallet->update_instance($instance, $data);
+        // A copy, as update_instance() fills it with values of this instance which must not reach the next one.
+        $wallet->update_instance($instance, clone $data);
     }
 
     // No wallet instances exists in the course? Add one.
