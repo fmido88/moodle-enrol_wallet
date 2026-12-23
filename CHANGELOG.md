@@ -2,6 +2,7 @@
 ==========
 ## V 6.3.1 ##
 - Security: the web service `enrol_wallet_get_user_balance` returned the balance of any user to any logged in user. It now needs the capability `enrol/wallet:viewotherbalance` for the balance of others.
+- Two requests of the same user for the same course at the same moment (two devices, or a repeated web service request) are charged once. The second one finds the user enrolled and does nothing.
 - The Wallet settings are listed again under Enrolments in the site administration (missing since the settings were split into tabs).
 
 ## V 6.3.0 ##

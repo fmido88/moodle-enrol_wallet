@@ -14,6 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
+use core\lock\lock_config;
 use enrol_wallet\deleteselectedusers_operation;
 use enrol_wallet\editselectedusers_operation;
 use enrol_wallet\event\enrolpage_viewed;
@@ -419,18 +420,64 @@ class enrol_wallet_plugin extends enrol_plugin {
     /**
      * Self enrol user to course.
      *
+     * Requests of the same user for the same instance run one after the other, and one that finds the user already enrolled
+     * does nothing: a double tap, or a request repeated on a slow network, is charged once.
+     *
      * @param  stdClass      $instance enrolment instance
      * @param  stdClass|null $user     User to enrol and deduct fees from
      * @param  bool          $charge   Charge the user to enrol (only false in case of enrol coupons)
      * @return bool|array    true if enrolled else error code and message
      */
     public function enrol_self(stdClass $instance, $user = null, $charge = true) {
-        global $CFG, $DB, $USER;
-        require_once("$CFG->dirroot/enrol/wallet/locallib.php");
+        global $USER;
 
         if (empty($user)) {
             $user = $USER;
         }
+
+        $lock = lock_config::get_lock_factory('enrol_wallet')->get_lock("enrol_{$instance->id}_{$user->id}", 30);
+
+        if (!$lock) {
+            throw new moodle_exception('locktimeout');
+        }
+
+        try {
+            if ($this->has_running_enrolment((int)$instance->id, (int)$user->id)) {
+                return false;
+            }
+
+            return $this->charge_and_enrol($instance, $user, $charge);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * Does the user have an active enrolment in this instance that has not ended? There is nothing to buy then.
+     *
+     * @param  int  $instanceid
+     * @param  int  $userid
+     * @return bool
+     */
+    public function has_running_enrolment(int $instanceid, int $userid): bool {
+        global $DB;
+
+        $ue = $DB->get_record('user_enrolments', ['enrolid' => $instanceid, 'userid' => $userid], 'id, status, timeend');
+
+        return $ue && $ue->status == ENROL_USER_ACTIVE && (empty($ue->timeend) || $ue->timeend > timedate::time());
+    }
+
+    /**
+     * Charge the user and enrol them. Must be called from enrol_self() only, which holds the lock.
+     *
+     * @param  stdClass   $instance enrolment instance
+     * @param  stdClass   $user     User to enrol and deduct fees from
+     * @param  bool       $charge   Charge the user to enrol
+     * @return bool|array true if enrolled else error code and message
+     */
+    private function charge_and_enrol(stdClass $instance, stdClass $user, bool $charge) {
+        global $CFG, $DB;
+        require_once("$CFG->dirroot/enrol/wallet/locallib.php");
 
         // Get the name of the course.
         $instance = $this->get_helper($instance, $user->id);

@@ -131,4 +131,32 @@ final class enrol_self_atomic_test extends \advanced_testcase {
         $this->assertEquals(120, (new balance($student->id))->get_valid_balance());
         $this->assertEquals(1, $DB->count_records('enrol_wallet_transactions', ['userid' => $student->id, 'type' => 'debit']));
     }
+
+    /**
+     * A request that passed the checks before another one enrolled the student charges nothing.
+     */
+    public function test_repeated_request_is_charged_once(): void {
+        global $DB;
+        [$instance, $student] = $this->setup_course();
+        $plugin = enrol_wallet_plugin::get_plugin();
+        (new balance_op($student->id))->credit(500);
+        $before = (new balance($student->id))->get_valid_balance();
+        $debits = ['userid' => $student->id, 'type' => 'debit'];
+
+        // Both requests are allowed: the student is not enrolled yet.
+        $this->setUser($student);
+        $this->assertTrue($plugin->can_self_enrol($instance));
+        $this->assertTrue($plugin->enrol_self($instance, $student));
+        $after = (new balance($student->id))->get_valid_balance();
+        $this->assertLessThan($before, $after);
+
+        $this->assertFalse($plugin->enrol_self($instance, $student));
+        $this->assertEquals($after, (new balance($student->id))->get_valid_balance());
+        $this->assertEquals(1, $DB->count_records('enrol_wallet_transactions', $debits));
+
+        // An enrolment that has ended can be bought again.
+        $plugin->update_user_enrol($instance, $student->id, ENROL_USER_ACTIVE, time() - WEEKSECS, time() - DAYSECS);
+        $this->assertTrue($plugin->enrol_self($instance, $student));
+        $this->assertEquals(2, $DB->count_records('enrol_wallet_transactions', $debits));
+    }
 }
