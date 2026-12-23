@@ -433,18 +433,18 @@ final class enrol_wallet_test extends \advanced_testcase {
 
         $walletplugin->enrol_user($instance2, $user1->id, $studentrole->id);
         // Above threshold are not notified.
-        $walletplugin->enrol_user($instance2, $user2->id, $studentrole->id, 0, $now + DAYSECS * 1 + 60 * 3);
+        $walletplugin->enrol_user($instance2, $user2->id, $studentrole->id, 0, $now + DAYSECS * 1 + HOURSECS);
         // Less than one day after threshold - should be notified.
         $walletplugin->enrol_user($instance2, $user3->id, $studentrole->id, 0, $now + DAYSECS * 1 - 60 * 60);
 
         $manualplugin->enrol_user($maninstance3, $user1->id, $editingteacherrole->id);
         // Above threshold are not notified.
-        $walletplugin->enrol_user($instance3, $user2->id, $studentrole->id, 0, $now + DAYSECS * 1 + 60);
+        $walletplugin->enrol_user($instance3, $user2->id, $studentrole->id, 0, $now + DAYSECS * 1 + HOURSECS);
         // Less than one day after threshold - should be notified.
         $walletplugin->enrol_user($instance3, $user3->id, $studentrole->id, 0, $now + DAYSECS * 1 - 60 * 60);
 
         $manualplugin->enrol_user($maninstance4, $user4->id, $editingteacherrole->id);
-        $walletplugin->enrol_user($instance4, $user5->id, $studentrole->id, 0, $now + DAYSECS * 1 + 60);
+        $walletplugin->enrol_user($instance4, $user5->id, $studentrole->id, 0, $now + DAYSECS * 1 + HOURSECS);
         $walletplugin->enrol_user($instance4, $user6->id, $studentrole->id, 0, $now + DAYSECS * 1 - 60 * 60);
 
         // The notification is sent out in fixed order first individual users,
