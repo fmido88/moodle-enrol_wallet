@@ -39,7 +39,7 @@ export const init = (formid, formType) => {
      * calculate the actual charge value and display it.
      */
     function calculateCharge() {
-        const value = parseFloat(valueInput.value ?? 0);
+        const value = parseFloat(valueInput.value);
         const op = opInput.value;
         const cat = parseInt(categoryInput.value);
 
@@ -95,7 +95,7 @@ export const init = (formid, formType) => {
      * Calculate the value after discount and put it in the discounted input.
      */
     function calculateAfter() {
-        const value = parseFloat(valueInput.value ?? 0);
+        const value = parseFloat(valueInput.value);
         const cat = parseInt(categoryInput.value);
 
         let maxDiscount = 0;
