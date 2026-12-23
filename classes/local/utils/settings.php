@@ -82,11 +82,12 @@ class settings {
      * Load all settings and return them.
      * @param admin_root $admin
      *
-     * @return ?theme_boost_admin_settingspage_tabs
+     * @return theme_boost_admin_settingspage_tabs
      */
     public function load_all(admin_root $admin) {
         if (!$admin->fulltree) {
-            return null;
+            // The administration menu is built this way: it needs the page, not its settings.
+            return $this->settings;
         }
 
         $methods = get_class_methods($this);

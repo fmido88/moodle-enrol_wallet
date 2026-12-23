@@ -1,5 +1,9 @@
 # Wallet Enrollment for Moodle #
 ==========
+## V 6.3.1 ##
+- Security: the web service `enrol_wallet_get_user_balance` returned the balance of any user to any logged in user. It now needs the capability `enrol/wallet:viewotherbalance` for the balance of others.
+- The Wallet settings are listed again under Enrolments in the site administration (missing since the settings were split into tabs).
+
 ## V 6.3.0 ##
 - Every money operation (debit, credit, restore, turn to non-refundable) now runs in one database transaction under a row lock on the user's balance, so concurrent requests can no longer overdraw or lose an update. Amounts are rounded once, to 3 decimals.
 - Percentage discount coupons (6.2.1 and 6.2.2): the discount and the part to pay were swapped, so a coupon of 20% took 80% off. The coupon now takes exactly its percentage off.
