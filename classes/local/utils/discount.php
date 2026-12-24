@@ -17,7 +17,6 @@
 namespace enrol_wallet\local\utils;
 
 use core\exception\coding_exception;
-use core\exception\invalid_parameter_exception;
 use core_collator;
 use core_text;
 
@@ -68,7 +67,7 @@ trait discount {
      * @return float
      */
     final protected static function calculate_sequential_discount(array $discounts, bool $percentage = false): float {
-        self::check_float_array($discounts);
+        $discounts = discount_values::to_floats($discounts);
 
         core_collator::asort($discounts, core_collator::SORT_NUMERIC);
         $discounts = array_reverse($discounts);
@@ -95,7 +94,7 @@ trait discount {
      * @return float
      */
     final protected static function calculate_sum_discount(array $discounts, bool $percentage = false): float {
-        self::check_float_array($discounts);
+        $discounts = discount_values::to_floats($discounts);
 
         $discount = array_sum(array_values($discounts));
         $max = 100;
@@ -118,7 +117,7 @@ trait discount {
         if (\count($discounts) === 0) {
             return 0;
         }
-        self::check_float_array($discounts);
+        $discounts = discount_values::to_floats($discounts);
         $discount = max($discounts);
         $max = 100;
 
@@ -128,17 +127,5 @@ trait discount {
         }
 
         return max(min($discount, $max), 0);
-    }
-
-    /**
-     * Confirm that all values in an array is of type float.
-     * @param  array                       $array
-     * @throws invalid_parameter_exception
-     * @return void
-     */
-    private static function check_float_array(array &$array): void {
-        foreach ($array as &$value) {
-            $value = validate_param($value, PARAM_FLOAT);
-        }
     }
 }
