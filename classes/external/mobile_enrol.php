@@ -110,6 +110,12 @@ class mobile_enrol extends external_api {
             }
 
             $enrolled = enrol_wallet_plugin::get_plugin()->enrol_self($instance, $USER) === true;
+        } catch (moodle_exception $e) {
+            if ($e->errorcode !== 'coupon_used_up') {
+                throw $e;
+            }
+
+            return ['status' => false, 'message' => $e->getMessage()];
         } finally {
             coupons::unset_session_coupon();
         }

@@ -95,7 +95,15 @@ if ($cost <= 0.01 || ($confirm && confirm_sesskey())) {
     // Notice and warnings may cause double deduct to the balance.
     set_debugging(DEBUG_NONE, false);
 
-    $wallet->enrol_self($instance);
+    try {
+        $wallet->enrol_self($instance);
+    } catch (moodle_exception $e) {
+        if ($e->errorcode !== 'coupon_used_up') {
+            throw $e;
+        }
+        // Another student took the last use of the coupon. Nothing is charged, the price without the coupon is displayed.
+        redirect($courseurl, $e->getMessage(), null, 'error');
+    }
 
     redirect($courseurl);
 }

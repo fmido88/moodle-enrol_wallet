@@ -530,6 +530,9 @@ class enrol_wallet_plugin extends enrol_plugin {
                 $this->enrol_user($instance, $user->id, $instance->roleid, $timestart, $timeend, null, true);
             } while (!$DB->record_exists('user_enrolments', $conditions));
 
+            // The last use of a coupon may be taken by another student now: then nothing is charged at the lower price.
+            $instance->use_discount_coupon();
+
             $transaction->allow_commit();
         } catch (\Throwable $e) {
             try {
@@ -548,7 +551,7 @@ class enrol_wallet_plugin extends enrol_plugin {
 
         \core\notification::success(get_string('youenrolledincourse', 'enrol'));
 
-        // Mark coupon as used (this is for percentage discount coupons only).
+        // Tell the discounts that the purchase is done. The coupon is already used.
         $instance->post_purchase($costafter);
 
         $instance->reset_static_cache();
