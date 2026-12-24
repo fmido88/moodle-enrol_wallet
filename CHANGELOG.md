@@ -18,6 +18,9 @@
 - The tellers of the top up options no longer call a function that is deprecated on Moodle 5.3.
 - The email link of the referral page has the site name, the gift and the sign up link instead of raw placeholders.
 
+## V 6.3.3 ##
+- The same code as 6.3.2, with a version number in the format that the Moodle Marketplace accepts.
+
 ## V 6.3.2 ##
 - Reading a balance does not save it again. A page opened while a payment was being saved could write the old balance over the new one, so the payment, or the price of a course, was lost from the balance although it was in the transactions.
 - Two pages opened together by a user without a wallet yet no longer fail with a database error.
