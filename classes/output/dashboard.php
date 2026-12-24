@@ -26,6 +26,7 @@ use enrol_wallet\local\urls\manage;
 use enrol_wallet\local\urls\reports;
 use enrol_wallet\local\utils\timedate;
 use enrol_wallet\local\wallet\balance;
+use enrol_wallet\local\wallet\balance_op;
 
 /**
  * The wallet dashboard of the managers.
@@ -102,7 +103,7 @@ class dashboard implements renderable, templatable {
     }
 
     /**
-     * The credits and debits of the last days.
+     * The credits and debits of the last days. Money moved inside a wallet is neither.
      *
      * @return array
      */
@@ -111,9 +112,9 @@ class dashboard implements renderable, templatable {
 
         $sql = "SELECT type, SUM(amount) AS amount, COUNT(id) AS number
                   FROM {enrol_wallet_transactions}
-                 WHERE timecreated >= :since
+                 WHERE timecreated >= :since AND (opby IS NULL OR opby <> :move)
               GROUP BY type";
-        $records = $DB->get_records_sql($sql, ['since' => timedate::time() - self::DAYS * DAYSECS]);
+        $records = $DB->get_records_sql($sql, ['since' => timedate::time() - self::DAYS * DAYSECS, 'move' => balance_op::MOVE]);
 
         return [
             'credit' => (float)($records['credit']->amount ?? 0),
@@ -187,6 +188,7 @@ class dashboard implements renderable, templatable {
         $groups = [
             'balances' => [
                 ['chargingoptions', manage::CHARGE, $can('creditdebit')],
+                ['movebalance', manage::MOVE_BALANCE, $ismoodle && $can('creditdebit')],
                 ['balances', reports::BALANCES, $can('viewotherbalance')],
                 ['transactions', reports::TRANSACTIONS, $can('transaction')],
             ],

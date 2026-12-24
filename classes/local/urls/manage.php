@@ -35,6 +35,8 @@ enum manage: string {
     case CHARGE = 'manage/charger.php';
     // Dashboard with the figures and the links of all management pages.
     case DASHBOARD = 'manage/dashboard.php';
+    // Move money between the balances of a user.
+    case MOVE_BALANCE = 'manage/movebalance.php';
     // Manage conditional discount page.
     case CONDITIONAL_DISCOUNT = 'manage/conditionaldiscount.php';
 

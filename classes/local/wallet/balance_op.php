@@ -154,6 +154,22 @@ class balance_op extends balance {
     public const C_TRANSFER = 'transfer';
 
     /**
+     * Both transactions of money moved inside the wallet of a user: the total does not change.
+     * @var string
+     */
+    public const MOVE = 'move';
+
+    /**
+     * Money types of a move: keep them, or change the money to be non refundable or refundable.
+     * @var string
+     */
+    public const MOVE_KEEP = 'keep';
+    /** @var string */
+    public const MOVE_TO_NONREFUNDABLE = 'nonrefundable';
+    /** @var string */
+    public const MOVE_TO_REFUNDABLE = 'refundable';
+
+    /**
      * The amount per transaction.
      * @var float
      */
@@ -316,8 +332,19 @@ class balance_op extends balance {
      * @return void
      */
     public function reset_balance(string $reason = ''): void {
+        $this->run_locked(fn() => $this->do_reset_balance($reason));
+    }
+
+    /**
+     * The reset operation, to be run inside {@see ::run_locked}.
+     *
+     * @param  string $reason
+     * @return void
+     */
+    private function do_reset_balance(string $reason): void {
         global $DB, $USER;
         $oldbalance = $this->get_valid_balance();
+        $this->amount = $oldbalance;
 
         $this->details->refundable = 0;
         $this->details->nonrefundable = 0;
@@ -1500,6 +1527,182 @@ class balance_op extends balance {
         ]);
         $task->set_next_run_time($runtime);
         \core\task\manager::queue_adhoc_task($task);
+    }
+
+    /**
+     * Move money inside the wallet of the user: from the balance of a category to another one (0 is the main balance), or
+     * between refundable and non refundable in the same balance. The total of the wallet does not change.
+     *
+     * The refundable money is taken first, as a payment does, then the non refundable, the gift at last. A move is not a
+     * top-up: no conditional discount. When a refund period is set, the moved refundable money gets a new one from now.
+     *
+     * @param  int    $from   category id, it may be a deleted category: this is how its balance is rescued
+     * @param  int    $to     category id
+     * @param  float  $amount
+     * @param  string $reason
+     * @param  string $type   one of the constants MOVE_KEEP, MOVE_TO_NONREFUNDABLE or MOVE_TO_REFUNDABLE
+     * @return int[]  the ids of the debit and the credit transactions
+     */
+    public function move(int $from, int $to, float $amount, string $reason, string $type = self::MOVE_KEEP): array {
+        return $this->run_locked(fn() => $this->do_move($from, $to, $amount, $reason, $type));
+    }
+
+    /**
+     * The most that can be moved from a balance.
+     *
+     * @param  int    $from
+     * @param  string $type
+     * @return float
+     */
+    public function get_movable(int $from, string $type = self::MOVE_KEEP): float {
+        $parts = $this->snapshot()[$from] ?? ['refundable' => 0.0, 'nonrefundable' => 0.0];
+
+        return round(max(0, match ($type) {
+            self::MOVE_TO_NONREFUNDABLE => $parts['refundable'],
+            self::MOVE_TO_REFUNDABLE    => $parts['nonrefundable'],
+            // A negative refundable balance is a debt.
+            default                     => $parts['refundable'] + $parts['nonrefundable'],
+        }), 5);
+    }
+
+    /**
+     * The move operation, to be run inside {@see ::run_locked}.
+     *
+     * @param  int    $from
+     * @param  int    $to
+     * @param  float  $amount
+     * @param  string $reason
+     * @param  string $type
+     * @return int[]
+     */
+    private function do_move(int $from, int $to, float $amount, string $reason, string $type): array {
+        global $DB, $USER;
+
+        negative_amount::check($amount);
+        $amount = round($amount, self::DECIMALS);
+        $types = [self::MOVE_KEEP, self::MOVE_TO_NONREFUNDABLE, self::MOVE_TO_REFUNDABLE];
+        $config = config::make();
+
+        if (
+            $this->source != self::MOODLE
+            || !\in_array($type, $types, true)
+            || ($from === $to && $type === self::MOVE_KEEP)
+            || ($type === self::MOVE_TO_REFUNDABLE && empty($config->enablerefund))
+            || ($to && (!$this->catenabled || !\core_course_category::get($to, IGNORE_MISSING, true)))
+        ) {
+            throw new \moodle_exception('move_invalid', 'enrol_wallet');
+        }
+
+        if ($amount <= 0 || $amount > $this->get_movable($from, $type)) {
+            throw new negative_balance($this->get_movable($from, $type), $amount);
+        }
+
+        $before = $this->snapshot();
+        $parts = $before[$from];
+
+        // What is taken of each type.
+        $refundable = $type === self::MOVE_TO_REFUNDABLE ? 0 : round(min($amount, max(0, $parts['refundable'])), 5);
+        $nonrefundable = round($amount - $refundable, 5);
+        // The gift is a part of the non refundable money, and it is taken after the rest of it.
+        $free = round(max(0, $nonrefundable - ($parts['nonrefundable'] - $parts['free'])), 5);
+
+        $taken = ['refundable' => $refundable, 'nonrefundable' => round($nonrefundable - $free, 5), 'free' => $free];
+
+        $this->change_bucket($from, -$refundable, -$nonrefundable, -$free);
+
+        if ($type === self::MOVE_TO_REFUNDABLE) {
+            [$refundable, $nonrefundable, $free] = [$amount, 0, 0];
+        } else if ($type === self::MOVE_TO_NONREFUNDABLE) {
+            [$refundable, $nonrefundable] = [0, $amount];
+        }
+
+        $middle = $this->snapshot();
+        $this->change_bucket($to, $refundable, $nonrefundable, $free);
+        $this->update();
+        $after = $this->snapshot();
+
+        $this->amount = $amount;
+        $ids = [];
+        $sides = [[self::DEBIT, $from, $before, $middle], [self::CREDIT, $to, $middle, $after]];
+
+        foreach ($sides as [$side, $catid, $old, $new]) {
+            $recorddata = [
+                'userid'      => $this->userid,
+                'type'        => $side,
+                'amount'      => $amount,
+                'balbefore'   => ($old[$catid]['refundable'] ?? 0) + ($old[$catid]['nonrefundable'] ?? 0),
+                'balance'     => $new[$catid]['refundable'] + $new[$catid]['nonrefundable'],
+                'norefund'    => $new[$catid]['nonrefundable'],
+                'category'    => $catid,
+                'opby'        => self::MOVE,
+                'thingid'     => $USER->id,
+                'descripe'    => get_string('move_desc', 'enrol_wallet', [
+                    'from'   => self::get_bucket_name($from),
+                    'to'     => self::get_bucket_name($to),
+                    'type'   => $type === self::MOVE_KEEP ? '' : ' (' . get_string("move_type_$type", 'enrol_wallet') . ')',
+                    'reason' => $reason,
+                ]),
+                'timecreated' => timedate::time(),
+            ];
+            $this->transactionid = $ids[] = $DB->insert_record('enrol_wallet_transactions', $recorddata);
+            $this->trigger_transaction_event($side, (int)$USER->id, $recorddata['descripe'], $refundable > 0);
+        }
+
+        // The end of the refund period counts how much refundable money was taken, {@see turn_non_refundable}.
+        $DB->insert_record(self::PARTS_TABLE, $taken + [
+            'borrowed'      => 0,
+            'transactionid' => $ids[0],
+            'relatedid'     => 0,
+            'userid'        => $this->userid,
+            'catid'         => $from,
+            'timecreated'   => timedate::time(),
+        ]);
+
+        notifications::transaction_notify($recorddata);
+
+        if ($refundable > 0 && !empty($config->refundperiod)) {
+            $this->queue_refund_transformation($refundable, $to, timedate::time() + (int)$config->refundperiod);
+        }
+
+        return $ids;
+    }
+
+    /**
+     * Add (or take, when negative) money of each type to exactly one balance, never to its parent categories.
+     *
+     * @param int   $catid         0 for the main balance
+     * @param float $refundable
+     * @param float $nonrefundable the gift included
+     * @param float $free          the gift
+     */
+    private function change_bucket(int $catid, float $refundable, float $nonrefundable, float $free): void {
+        if ($catid === 0) {
+            $this->details->refundable = round($this->details->refundable + $refundable, 5);
+            $this->details->nonrefundable = round($this->details->nonrefundable + $nonrefundable, 5);
+            $this->details->freegift = round($this->details->freegift + $free, 5);
+
+            return;
+        }
+
+        $bucket = $this->details->catbalance[$catid] ??= new catdetails(0, 0, 0);
+        $bucket->refundable = round($bucket->refundable + $refundable, 5);
+        $bucket->nonrefundable = round($bucket->nonrefundable + $nonrefundable, 5);
+        $bucket->free = round($bucket->free + $free, 5);
+    }
+
+    /**
+     * The name of a balance of the wallet: the main one, or a category.
+     *
+     * @param  int    $catid
+     * @return string
+     */
+    public static function get_bucket_name(int $catid): string {
+        if ($catid === 0) {
+            return get_string('mobile_mainbalance', 'enrol_wallet');
+        }
+        $category = \core_course_category::get($catid, IGNORE_MISSING, true);
+
+        return $category ? $category->get_nested_name(false) : get_string('move_deletedcategory', 'enrol_wallet', $catid);
     }
 
     /**
