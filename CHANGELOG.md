@@ -12,6 +12,7 @@
 - A discount coupon with a limited number of uses is used up together with the enrolment. Two students who used its last use at the same moment both got the discount, now the second one is not charged and sees that the coupon is used up.
 - Resetting a balance runs under the same lock as the other operations.
 - Offers based on other courses: "All" counts the courses and not the enrolments, so two enrolments in one course are not enough. The option "active only" was never saved, now it works: tick it again in the offers that need it.
+- Arabic: all strings are translated, and the wrong ones are corrected. The message of an added amount said that it was deducted.
 - Resetting a negative balance saved a transaction with a negative amount, now it is a credit of the debt.
 - The tellers of the top up options no longer call a function that is deprecated on Moodle 5.3.
 - The email link of the referral page has the site name, the gift and the sign up link instead of raw placeholders.
