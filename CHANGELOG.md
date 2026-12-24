@@ -7,6 +7,8 @@
 - New wallet dashboard: the total of all wallets, the refundable part, debts, users with a balance, the activity of the last 30 days, and the links of all management pages in groups. It replaces the list "Extra by wallet enrollments" in the site administration.
 - New page "Move balance between categories" in the dashboard: move money of a user from one balance to another, also from a deleted category, or change it between refundable and non-refundable. A reason is required, both sides are in the transactions, and the total does not change.
 - New page "Change many balances" in the dashboard: add or take the same amount for up to 500 users or a cohort at once, with a preview before anything is changed. A debit never makes a balance negative.
+- New page "Undo a transaction or clear a debt" in the dashboard, also linked from each manual transaction in the report: undo a manual credit or debit one time, with the extra of the discount rules, or set a negative main balance to 0. A reason is required.
+- The reason is required in the form to credit, debit or reset a balance.
 - Moodle app: a wallet page in the main menu with the balance, the balance of each category and the transactions.
 - Moodle app: enrol in a course from the app and pay from the wallet, with the price after discount, a confirmation, and an optional discount coupon. Nothing is charged if the price changed after the confirmation.
 - New settings tab "Moodle app": enrol in the app, coupons in the app, and links to the website to top up. All are off by default, check the rules of the app stores before you enable them.

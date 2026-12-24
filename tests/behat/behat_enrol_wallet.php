@@ -52,7 +52,7 @@ class behat_enrol_wallet extends behat_base {
     /**
      * Resolve the pages of the plugin for the step 'I am on the "enrol_wallet > <page>" page'.
      *
-     * @param  string     $page Wallet, Transfer, Offers, Charge, Transactions or Bulk instances
+     * @param  string     $page Wallet, Transfer, Offers, Charge, Correct, Transactions or Bulk instances
      * @return moodle_url
      */
     protected function resolve_page_url(string $page): moodle_url {
@@ -61,6 +61,7 @@ class behat_enrol_wallet extends behat_base {
             'transfer'       => 'pages/transfer.php',
             'offers'         => 'pages/offers.php',
             'charge'         => 'manage/charger.php',
+            'correct'        => 'manage/correct.php',
             'transactions'   => 'reports/transaction.php',
             'bulk instances' => 'manage/bulkinstances.php',
         ];

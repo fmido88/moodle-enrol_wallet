@@ -95,6 +95,7 @@ class charger_form extends topup_form {
 
         $mform->addElement('text', 'reason', get_string('transactionreason', 'enrol_wallet'));
         $mform->setType('reason', PARAM_TEXT);
+        $mform->addHelpButton('reason', 'move_reason', 'enrol_wallet');
 
         $buttons = [];
         $buttons[] = $mform->createElement('submit', 'submit', get_string('submit'));
@@ -146,6 +147,11 @@ class charger_form extends topup_form {
             // No value.
             if (empty($value) && !\in_array($op, ['balance', 'reset'], true)) {
                 $errors['value'] = get_string('charger_novalue', 'enrol_wallet');
+            }
+
+            // The user reads it with the transaction, and it tells the other managers why.
+            if ($op !== 'balance' && trim($data['reason'] ?? '') === '') {
+                $errors['reason'] = get_string('required');
             }
 
             // No user.

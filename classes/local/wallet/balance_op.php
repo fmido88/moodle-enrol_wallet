@@ -160,6 +160,12 @@ class balance_op extends balance {
     public const MOVE = 'move';
 
     /**
+     * A manual credit or debit that was undone, the thing id is the transaction that was undone.
+     * @var string
+     */
+    public const UNDO = 'undo';
+
+    /**
      * Money types of a move: keep them, or change the money to be non refundable or refundable.
      * @var string
      */
@@ -1669,6 +1675,197 @@ class balance_op extends balance {
         }
 
         return $ids;
+    }
+
+    /**
+     * What the undo of a transaction would do.
+     *
+     * Only what a user or manager did by hand can be undone: a payment, an enrolment or a coupon has its own way back.
+     *
+     * @param  stdClass $record the transaction
+     * @return array with: problem (key of the string which tells why it cannot be undone, or null), amount and extra: the
+     *               part of the amount that the discount rules added.
+     */
+    public static function get_undo_info(stdClass $record): array {
+        global $DB;
+
+        $info = ['problem' => null, 'amount' => (float)$record->amount, 'extra' => 0.0];
+
+        if ($record->opby !== self::USER || (float)$record->amount <= 0) {
+            $info['problem'] = 'undo_notmanual';
+        } else if ($DB->record_exists('enrol_wallet_transactions', ['opby' => self::UNDO, 'thingid' => $record->id])) {
+            $info['problem'] = 'undo_already';
+        } else if ($record->type === self::DEBIT) {
+            $left = array_sum(array_map('array_sum', self::get_unrefunded_parts((int)$record->id)));
+
+            // The resets and the debits before the version 6.3 did not save what they took from each balance.
+            if (abs($left - (float)$record->amount) > 0.001) {
+                $info['problem'] = 'undo_noparts';
+            }
+        } else {
+            // The extra of the discount rules is the next transaction of the user: both are saved under one lock.
+            $select = 'userid = :userid AND id > :id';
+            $params = ['userid' => $record->userid, 'id' => $record->id];
+            $next = $DB->get_records_select('enrol_wallet_transactions', $select, $params, 'id ASC', '*', 0, 1);
+            $next = reset($next);
+
+            if ($next && $next->opby === self::C_DISCOUNT && (int)$next->category === (int)$record->category) {
+                $info['extra'] = (float)$next->amount;
+                $info['amount'] = round($info['amount'] + $info['extra'], 5);
+            }
+        }
+
+        return $info;
+    }
+
+    /**
+     * Undo a credit or a debit that was done by hand, one time only.
+     *
+     * A debit is given back as the same types of money to the same balances. A credit is taken, with the extra of the
+     * discount rules, from the balance it was added to: it is refused if the user has already spent the money.
+     *
+     * @param  int    $id     the transaction to undo
+     * @param  string $reason
+     * @return int the id of the new transaction
+     * @throws \moodle_exception if it cannot be undone
+     */
+    public function undo(int $id, string $reason): int {
+        return $this->run_locked(fn() => $this->do_undo($id, $reason));
+    }
+
+    /**
+     * The undo operation, to be run inside {@see ::run_locked}.
+     *
+     * @param  int    $id
+     * @param  string $reason
+     * @return int
+     */
+    private function do_undo(int $id, string $reason): int {
+        global $DB, $USER;
+
+        if ($this->source != self::MOODLE) {
+            throw new \moodle_exception('move_invalid', 'enrol_wallet');
+        }
+
+        $record = $DB->get_record('enrol_wallet_transactions', ['id' => $id, 'userid' => $this->userid], '*', MUST_EXIST);
+        $info = self::get_undo_info($record);
+
+        if ($info['problem']) {
+            throw new \moodle_exception($info['problem'], 'enrol_wallet');
+        }
+
+        $amount = $info['amount'];
+        $desc = get_string('undo_desc', 'enrol_wallet', ['id' => $id, 'user' => fullname($USER), 'reason' => $reason]);
+
+        if ($record->type === self::DEBIT) {
+            if (!$this->do_restore($amount, self::UNDO, $id, $id, $desc)) {
+                throw new \moodle_exception('undo_noparts', 'enrol_wallet');
+            }
+
+            $this->trigger_transaction_event(self::CREDIT, (int)$USER->id, $desc, false);
+
+            return $this->transactionid;
+        }
+
+        $catid = (int)$record->category;
+        $before = $this->snapshot();
+        $parts = $before[$catid] ?? ['refundable' => 0.0, 'nonrefundable' => 0.0, 'free' => 0.0];
+
+        if ($amount > $this->get_movable($catid)) {
+            throw new negative_balance($this->get_movable($catid), $amount);
+        }
+
+        // The refundable money first, then the non refundable, the gift at last: as any debit.
+        $refundable = round(min($amount, max(0, $parts['refundable'])), 5);
+        $nonrefundable = round($amount - $refundable, 5);
+        $free = round(max(0, $nonrefundable - ($parts['nonrefundable'] - $parts['free'])), 5);
+        $this->change_bucket($catid, -$refundable, -$nonrefundable, -$free);
+        $this->save_correction(self::DEBIT, $catid, $amount, $before, self::UNDO, $id, $desc);
+        $this->save_debit_parts($before);
+
+        return $this->transactionid;
+    }
+
+    /**
+     * What the user owes on the main balance: a debit can make it negative when a manager allows that.
+     *
+     * @return float 0 if there is no debt
+     */
+    public function get_debt(): float {
+        $main = $this->snapshot()[0];
+
+        return round(max(0, -($main['refundable'] + $main['nonrefundable'])), 5);
+    }
+
+    /**
+     * Drop the debt of the user: the main balance goes from negative to 0. The category balances do not change, and it is
+     * not a top-up, so the discount rules are not applied.
+     *
+     * @param  string $reason
+     * @return int the id of the transaction
+     * @throws \moodle_exception if there is no debt
+     */
+    public function clear_debt(string $reason): int {
+        return $this->run_locked(function () use ($reason) {
+            global $USER;
+
+            $debt = $this->get_debt();
+
+            if ($this->source != self::MOODLE || $debt <= 0) {
+                throw new \moodle_exception('cleardebt_nodebt', 'enrol_wallet');
+            }
+
+            $before = $this->snapshot();
+            $desc = get_string('cleardebt_desc', 'enrol_wallet', ['user' => fullname($USER), 'reason' => $reason]);
+            $this->change_bucket(0, $debt, 0, 0);
+            $this->save_correction(self::CREDIT, 0, $debt, $before, self::USER, (int)$USER->id, $desc);
+
+            return $this->transactionid;
+        });
+    }
+
+    /**
+     * Save the balance after a correction on one balance, with its transaction, event and notification.
+     *
+     * @param string  $type    DEBIT or CREDIT
+     * @param int     $catid
+     * @param float   $amount
+     * @param array[] $before  the balances before it, {@see self::snapshot()}
+     * @param string  $by
+     * @param int     $thingid
+     * @param string  $desc
+     */
+    private function save_correction(
+        string $type,
+        int $catid,
+        float $amount,
+        array $before,
+        string $by,
+        int $thingid,
+        string $desc
+    ): void {
+        global $DB, $USER;
+
+        $this->update();
+        $this->amount = $amount;
+        $after = $this->snapshot();
+        $recorddata = [
+            'userid'      => $this->userid,
+            'type'        => $type,
+            'amount'      => $amount,
+            'balbefore'   => $before[$catid]['refundable'] + $before[$catid]['nonrefundable'],
+            'balance'     => ($after[$catid]['refundable'] ?? 0) + ($after[$catid]['nonrefundable'] ?? 0),
+            'norefund'    => $after[$catid]['nonrefundable'] ?? 0,
+            'category'    => $catid,
+            'opby'        => $by,
+            'thingid'     => $thingid,
+            'descripe'    => $desc,
+            'timecreated' => timedate::time(),
+        ];
+        $this->transactionid = $DB->insert_record('enrol_wallet_transactions', $recorddata);
+
+        notifications::transaction_notify($recorddata);
+        $this->trigger_transaction_event($type, (int)$USER->id, $desc, false);
     }
 
     /**

@@ -189,6 +189,7 @@ class dashboard implements renderable, templatable {
             'balances' => [
                 ['chargingoptions', manage::CHARGE, $can('creditdebit')],
                 ['movebalance', manage::MOVE_BALANCE, $ismoodle && $can('creditdebit')],
+                ['correct', manage::CORRECT, $ismoodle && $can('creditdebit', 'transaction')],
                 ['bulkbalance', manage::BULK_BALANCE, $ismoodle && $can('creditdebit')],
                 ['balances', reports::BALANCES, $can('viewotherbalance')],
                 ['transactions', reports::TRANSACTIONS, $can('transaction')],

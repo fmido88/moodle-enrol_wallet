@@ -18,7 +18,12 @@ namespace enrol_wallet\reportbuilder\local\systemreports;
 
 use core\lang_string;
 use core_reportbuilder\local\entities\user;
+use core_reportbuilder\local\report\action;
 use core_reportbuilder\system_report;
+use enrol_wallet\local\config;
+use enrol_wallet\local\urls\manage;
+use enrol_wallet\local\wallet\balance;
+use enrol_wallet\local\wallet\balance_op;
 use enrol_wallet\reportbuilder\local\entities\transaction;
 
 /**
@@ -43,7 +48,7 @@ class transactions extends system_report {
 
         $this->add_entity($tentity);
 
-        $this->add_base_fields("{$talias}.id, {$talias}.userid, {$talias}.category");
+        $this->add_base_fields("{$talias}.id, {$talias}.userid, {$talias}.category, {$talias}.opby, {$talias}.amount");
 
         $userentity = new user();
         $useralias = $userentity->get_table_alias('user');
@@ -80,6 +85,19 @@ class transactions extends system_report {
         $this->add_filters_from_entity($tentity->get_entity_name(), [], $managersonly);
 
         $this->add_condition_from_entity($userentity->get_entity_name() . ':userselect');
+
+        $cancorrect = $canviewall && has_capability('enrol/wallet:creditdebit', \core\context\system::instance());
+
+        if ($cancorrect && (int)config::make()->walletsource === balance::MOODLE) {
+            $this->add_action((new action(
+                manage::CORRECT->url(['id' => ':id']),
+                new \pix_icon('e/undo', ''),
+                [],
+                false,
+                new lang_string('undo', 'enrol_wallet')
+            ))->add_callback(static fn (\stdClass $row): bool
+                => $row->opby === balance_op::USER && (float)$row->amount > 0));
+        }
 
         $this->set_downloadable(true);
         $this->set_initial_sort_column($tentity->get_entity_name() . ':id', SORT_DESC);

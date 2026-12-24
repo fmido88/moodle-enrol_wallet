@@ -65,6 +65,7 @@ class ledger {
         balance_op::C_ROLLBACK,
         balance_op::C_TRANSFER,
         balance_op::MOVE,
+        balance_op::UNDO,
         balance_op::OTHER,
     ];
 

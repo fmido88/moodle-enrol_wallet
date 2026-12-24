@@ -35,6 +35,8 @@ enum manage: string {
     case BULKINSTANCES = 'manage/bulkinstances.php';
     // Charge another user form and action.
     case CHARGE = 'manage/charger.php';
+    // Undo a manual credit or debit, or clear the debt of a user.
+    case CORRECT = 'manage/correct.php';
     // Dashboard with the figures and the links of all management pages.
     case DASHBOARD = 'manage/dashboard.php';
     // Move money between the balances of a user.
