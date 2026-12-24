@@ -17,6 +17,7 @@
 namespace enrol_wallet\output;
 
 use enrol_wallet\local\config;
+use enrol_wallet\local\discounts\offers\offers_set;
 use enrol_wallet\local\referral\code;
 use enrol_wallet\local\referral\hold;
 use enrol_wallet\local\utils\mobile as helper;
@@ -181,6 +182,37 @@ final class mobile_test extends \advanced_testcase {
         $html = $getpage();
         $this->assertStringContainsString('400 EGP', $html);
         $this->assertStringContainsString('300 EGP', $html);
+
+        // A course that the user is already in has no price or discount.
+        $enrolled = '>' . get_string('mobile_enrolled', 'enrol_wallet') . '<';
+        $this->assertStringNotContainsString($enrolled, $html);
+        $courseid = $DB->get_field('course', 'id', ['fullname' => 'Discounted {{course}}'], MUST_EXIST);
+        $this->getDataGenerator()->enrol_user($user->id, $courseid);
+        $html = $getpage() . $getpage(1);
+        $this->assertSame(1, substr_count($html, $enrolled));
+        $this->assertStringNotContainsString(get_string('offers_upto', 'enrol_wallet', '20'), $html);
+    }
+
+    /**
+     * The conditions of a set of offers are a readable sentence for each case.
+     */
+    public function test_offers_set_wording(): void {
+        $course = $this->getDataGenerator()->create_course();
+        $time = ['type' => 'time', 'from' => time() - DAYSECS, 'to' => time() + DAYSECS];
+        $describe = static function (string $op, int $count) use ($course, $time): string {
+            $sub = [];
+
+            for ($i = 1; $i <= $count; $i++) {
+                $sub[$i] = (object)$time;
+            }
+            $offer = (object)['type' => 'set', 'discount' => 20, 'op' => $op, 'sub' => $sub];
+
+            return helper::clean_text((new offers_set($offer, $course->id))->get_description());
+        };
+
+        $this->assertStringContainsString('20% DISCOUNT when all of these conditions are met:', $describe('AND', 2));
+        $this->assertStringContainsString('20% DISCOUNT when any of these conditions is met:', $describe('OR', 2));
+        $this->assertStringContainsString('20% DISCOUNT when this condition is met:', $describe('AND', 1));
     }
 
     /**

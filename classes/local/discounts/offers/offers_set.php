@@ -133,17 +133,14 @@ class offers_set extends offer_item {
             return null;
         }
 
-        $listintro = \count($list) > 1 ?
-                    ($this->op === self::OP_AND
-                    ? get_string('list_and', 'core_availability')
-                    : get_string('list_or', 'core_availability'))
-                    : '';
-
-        $strid = $this->subcondition ? 'offer_subset_desc' : 'offer_set_desc';
-        $intro = get_string($strid, 'enrol_wallet', [
-            'discount' => $this->get_formatted_discount(),
-            'op'       => $listintro,
-        ]);
+        $which = match (true) {
+            \count($list) <= 1         => 'one',
+            $this->op === self::OP_AND => 'all',
+            default                    => 'any',
+        };
+        $intro = $this->subcondition
+            ? get_string("offer_subset_desc_$which", 'enrol_wallet')
+            : get_string("offer_set_desc_$which", 'enrol_wallet', $this->get_formatted_discount());
 
         $join = match (true) {
             \count($list) <= 1         => '',

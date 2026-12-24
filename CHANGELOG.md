@@ -17,6 +17,7 @@
 - Moodle app: a referral page with the code of the user, buttons to copy the code and the sign up link or share it on WhatsApp, and the past referrals.
 - New settings tab "Moodle app": pay from the wallet in the app, coupons in the app, and links to the website to top up. All are off by default, check the rules of the app stores before you enable them.
 - A discount coupon with a limited number of uses is used up together with the enrolment. Two students who used its last use at the same moment both got the discount, now the second one is not charged and sees that the coupon is used up.
+- The conditions of a set of offers are readable sentences, such as "20% DISCOUNT when all of these conditions are met".
 - PHP 8.2 stopped sometimes with a segmentation fault when the offers page was opened. PHP 8.3 and later were not affected.
 - Resetting a balance runs under the same lock as the other operations.
 - Offers based on other courses: "All" counts the courses and not the enrolments, so two enrolments in one course are not enough. The option "active only" was never saved, now it works: tick it again in the offers that need it.

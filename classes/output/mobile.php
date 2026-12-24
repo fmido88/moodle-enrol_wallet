@@ -273,12 +273,14 @@ class mobile {
      */
     protected static function export_offer_course(\stdClass $course): array {
         $category = core_course_category::get($course->category, IGNORE_MISSING);
-        $name = format_string($course->fullname, true, ['context' => \core\context\course::instance($course->id)]);
+        $context = \core\context\course::instance($course->id);
+        $name = format_string($course->fullname, true, ['context' => $context]);
 
         return [
             'name'        => helper::clean_text($name),
             'url'         => (new \moodle_url('/course/view.php', ['id' => $course->id]))->out(false),
             'category'    => $category ? helper::clean_text($category->get_formatted_name()) : '',
+            'enrolled'    => is_enrolled($context, null, '', true),
             'free'        => (bool)$course->free,
             'maxdiscount' => $course->maxdiscount > 0 ? format_float($course->maxdiscount, 2, true, true) : '',
             'offers'      => array_values(array_filter(array_map([helper::class, 'clean_text'], $course->descriptions))),

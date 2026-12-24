@@ -31,6 +31,7 @@
                 "name": "Physics",
                 "url": "https://example.com/course/view.php?id=5",
                 "category": "Science",
+                "enrolled": false,
                 "free": false,
                 "maxdiscount": "20",
                 "offers": ["20% DISCOUNT if you purchase this course this week"]
@@ -76,8 +77,11 @@
             {{#category}}<p>{{category}}</p>{{/category}}
             {{#offers}}<p>{{.}}</p>{{/offers}}
         </ion-label>
+        {{#enrolled}}<ion-note slot="end">{{#str}}mobile_enrolled, enrol_wallet{{/str}}</ion-note>{{/enrolled}}
+        {{^enrolled}}
         {{#free}}<ion-note slot="end" color="success">{{#str}}mobile_free, enrol_wallet{{/str}}</ion-note>{{/free}}
         {{^free}}{{#maxdiscount}}<ion-note slot="end" color="success">{{#str}}offers_upto, enrol_wallet, {{maxdiscount}}{{/str}}</ion-note>{{/maxdiscount}}{{/free}}
+        {{/enrolled}}
     </ion-item>
     {{/courses}}
 </ion-list>
