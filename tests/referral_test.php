@@ -71,6 +71,13 @@ final class referral_test extends \advanced_testcase {
 
         $codes[] = code::get_code_record($user->id)->code;
 
+        // The email link has the site name and the sign up link, not the placeholders.
+        $this->assertSame(1, preg_match('/href=.(mailto:[^\'"]+)/', $output, $matches));
+        $mail = rawurldecode(html_entity_decode($matches[1], ENT_QUOTES));
+        $this->assertStringNotContainsString('{$a', $mail);
+        $this->assertStringContainsString(format_string(get_site()->fullname), $mail);
+        $this->assertStringContainsString('refcode=' . $codes[0], $mail);
+
         for ($i = 0; $i < 1000; $i++) {
             // Test that there is a unique code for each user.
             $user = $this->getDataGenerator()->create_user();

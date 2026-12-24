@@ -99,8 +99,8 @@ class pages {
             'amount'       => $amount,
             'url'          => $signup->out(),
             'code'         => $exist->code,
-            'mail_subject' => rawurlencode(get_string('referral_share_subject', 'enrol_wallet')),
-            'mail_body'    => rawurlencode(get_string('referral_share_body', 'enrol_wallet')),
+            'mail_subject' => rawurlencode(get_string('referral_share_subject', 'enrol_wallet', $emaildata)),
+            'mail_body'    => rawurlencode(get_string('referral_share_body', 'enrol_wallet', $emaildata)),
         ];
         $output .= $OUTPUT->render_from_template('enrol_wallet/referral', $templatedata);
 
