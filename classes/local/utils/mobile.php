@@ -103,6 +103,39 @@ class mobile {
     }
 
     /**
+     * Keep only the lists of a html and make the rest plain text, escaped. The words between the conditions of an offer are
+     * left out: in the app each condition is a line of the list.
+     *
+     * @param  string|null $html
+     * @return string safe html, to be printed as it is.
+     */
+    public static function clean_list(?string $html): string {
+        $html = preg_replace('/<li class="enrol-wallet-offer-join".*?<\/li>/s', '', (string)$html);
+        $parts = preg_split('/<(\/?(?:ul|li))\b[^>]*>/i', $html, -1, PREG_SPLIT_DELIM_CAPTURE);
+        $clean = '';
+        $open = [];
+
+        foreach ($parts as $i => $part) {
+            if ($i % 2 === 0) {
+                $clean .= s(self::clean_text($part));
+                continue;
+            }
+
+            $tag = strtolower($part);
+
+            if ($tag[0] !== '/') {
+                $open[] = $tag;
+            } else if (array_pop($open) !== substr($tag, 1)) {
+                // The app cannot show a page with a tag that is not closed well.
+                return s(self::clean_text($html));
+            }
+            $clean .= "<$tag>";
+        }
+
+        return $open ? s(self::clean_text($html)) : $clean;
+    }
+
+    /**
      * What a method of the app returns. The app compiles the html as an Angular template, where "@" starts a block: an email
      * address in a text would break the whole page.
      *

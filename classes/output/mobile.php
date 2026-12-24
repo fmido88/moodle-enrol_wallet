@@ -82,9 +82,14 @@ class mobile {
             'cantransfer'     => $page === 0 && transfer::is_allowed(),
             'canrefer'        => $page === 0 && self::can_refer(),
         ];
-        $script = $data['cancoupon']
-            ? helper::get_script(['/enrol/wallet/mobile/wallet.js'], ['couponapply', 'couponcode', 'couponerror', 'couponuse'])
-            : '';
+        $files = ['/enrol/wallet/mobile/refresh.js'];
+        $names = [];
+
+        if ($data['cancoupon']) {
+            $files[] = '/enrol/wallet/mobile/wallet.js';
+            $names = ['couponapply', 'couponcode', 'couponerror', 'couponuse'];
+        }
+        $script = helper::get_script($files, $names);
 
         return helper::page($OUTPUT->render_from_template('enrol_wallet/mobile_wallet', $data), $script);
     }
@@ -262,7 +267,9 @@ class mobile {
         $data['hascourses'] = !empty($data['courses']);
         $data['nothing'] = !$data['cashback'] && !$data['hastiers'] && !$data['hascourses'];
 
-        return helper::page($OUTPUT->render_from_template('enrol_wallet/mobile_offers', $data));
+        $script = helper::get_script(['/enrol/wallet/mobile/refresh.js'], []);
+
+        return helper::page($OUTPUT->render_from_template('enrol_wallet/mobile_offers', $data), $script);
     }
 
     /**
@@ -283,7 +290,7 @@ class mobile {
             'enrolled'    => is_enrolled($context, null, '', true),
             'free'        => (bool)$course->free,
             'maxdiscount' => $course->maxdiscount > 0 ? format_float($course->maxdiscount, 2, true, true) : '',
-            'offers'      => array_values(array_filter(array_map([helper::class, 'clean_text'], $course->descriptions))),
+            'offers'      => array_values(array_filter(array_map([helper::class, 'clean_list'], $course->descriptions))),
         ];
     }
 

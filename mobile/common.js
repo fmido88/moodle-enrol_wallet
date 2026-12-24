@@ -63,15 +63,18 @@ const callService = async(name, params) => {
 };
 
 /**
- * The balance changed: the wallet page must not come from the cache, opened from the menu or from its pager.
- * The same for the wallet block, which has its own arguments in each page.
+ * The balance changed: the wallet pages, the offers and the wallet block must not come from the cache, with any arguments.
+ * The pages that are open already load again when the user goes back to them, see refresh.js.
  *
  * @return {Promise<void>}
  */
 const forgetBalance = async() => {
-    await Promise.all([{}, {page: 0}].map((args) =>
-        context.CoreSitePluginsProvider.invalidateContent('enrol_wallet', 'mobile_wallet', args).catch(() => null)
+    window.enrolWalletChanged = Date.now();
+
+    const site = context.CoreSitesProvider.getCurrentSite();
+    const pages = ['enrol_wallet:mobile_wallet', 'enrol_wallet:mobile_offers', 'block_wallet:mobile_block'];
+
+    await Promise.all(pages.map((page) =>
+        site.invalidateWsCacheForKeyStartingWith('CoreSitePlugins:content:' + page + ':').catch(() => null)
     ));
-    await context.CoreSitesProvider.getCurrentSite()
-        .invalidateWsCacheForKeyStartingWith('CoreSitePlugins:content:block_wallet:mobile_block:').catch(() => null);
 };

@@ -601,12 +601,10 @@ $string['noticecondition_desc'] = 'If the balance is smaller than or equal to th
 $string['notrefund'] = ' Nonrefundable (extra): ';
 
 $string['offer_set'] = 'Set of offers';
-$string['offer_set_desc_all'] = '{$a} when all of these conditions are met:';
-$string['offer_set_desc_any'] = '{$a} when any of these conditions is met:';
-$string['offer_set_desc_one'] = '{$a} when this condition is met:';
-$string['offer_subset_desc_all'] = 'All of these conditions are met:';
-$string['offer_subset_desc_any'] = 'Any of these conditions is met:';
-$string['offer_subset_desc_one'] = 'This condition is met:';
+$string['offer_set_desc_all'] = '{$a} with all of these conditions:';
+$string['offer_set_desc_any'] = '{$a} with any of these conditions:';
+$string['offer_subset_desc_all'] = 'All of these conditions:';
+$string['offer_subset_desc_any'] = 'Any of these conditions:';
 $string['offer_type_not_available'] = 'The selected offer type {$a} is not available.';
 $string['offers'] = 'Offers';
 $string['offers_ce_desc'] = '{$a->discount} if you are enrolled in {$a->condition} of these courses:<br> {$a->courses}';
@@ -909,7 +907,10 @@ $string['transferfee_from'] = 'Deduct fees from:';
 $string['transferfee_from_desc'] = 'Select how the fees get deducted.<br>
 From sender: means that amount completely transferred and extra credit deducted from the sender.<br>
 From receiver: means that the amount transferred to the receiver less than the sent amount by the fees.';
+$string['transferin_desc'] = 'Received {$a->amount} from {$a->user}';
 $string['transferop_desc'] = 'Transferring a net amount of {$a->amount} with a transfer fees {$a->fee} to {$a->receiver}';
+$string['transferout_desc'] = 'Sent {$a->amount} to {$a->user}';
+$string['transferout_fee_desc'] = 'Sent {$a->amount} to {$a->user}, with a transfer fee of {$a->fee}';
 $string['transferpage'] = 'Transfer balance';
 $string['transferpercent'] = 'Transfer fees %';
 $string['transferpercent_desc'] = 'In order to transfer some amount to another user a percentage fee will be deducted from the sender by default. Set it to 0 so there is no fee deducted.';

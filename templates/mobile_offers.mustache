@@ -75,7 +75,7 @@
         <ion-label>
             <p class="item-heading">{{name}}</p>
             {{#category}}<p>{{category}}</p>{{/category}}
-            {{#offers}}<p>{{.}}</p>{{/offers}}
+            {{#offers}}<div>{{{.}}}</div>{{/offers}}
         </ion-label>
         {{#enrolled}}<ion-note slot="end">{{#str}}mobile_enrolled, enrol_wallet{{/str}}</ion-note>{{/enrolled}}
         {{^enrolled}}

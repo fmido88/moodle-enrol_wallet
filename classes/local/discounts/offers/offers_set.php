@@ -114,9 +114,21 @@ class offers_set extends offer_item {
 
     #[\Override()]
     public function get_description(bool $availableonly = false): ?string {
+        return $this->describe($availableonly, $this->get_formatted_discount());
+    }
+
+    /**
+     * Describe the conditions. A set with one condition is not a level of its own: the condition is described in its place.
+     *
+     * @param  bool   $availableonly
+     * @param  string $discount the text of the discount, empty for a set inside another one.
+     * @return string|null
+     */
+    protected function describe(bool $availableonly, string $discount): ?string {
         global $OUTPUT;
 
         $list = [];
+        $shown = null;
 
         foreach ($this->suboffers as $offer) {
             $desc = $offer->get_description($availableonly);
@@ -126,6 +138,7 @@ class offers_set extends offer_item {
                     'description' => $desc,
                     'valid'       => $offer->validate_offer(),
                 ];
+                $shown = $offer;
             }
         }
 
@@ -133,20 +146,18 @@ class offers_set extends offer_item {
             return null;
         }
 
-        $which = match (true) {
-            \count($list) <= 1         => 'one',
-            $this->op === self::OP_AND => 'all',
-            default                    => 'any',
-        };
-        $intro = $this->subcondition
-            ? get_string("offer_subset_desc_$which", 'enrol_wallet')
-            : get_string("offer_set_desc_$which", 'enrol_wallet', $this->get_formatted_discount());
+        if (\count($list) === 1) {
+            return $shown instanceof self
+                ? $shown->describe($availableonly, $discount)
+                : trim($discount . ' ' . trim($list[0]['description']));
+        }
 
-        $join = match (true) {
-            \count($list) <= 1         => '',
-            $this->op === self::OP_AND => get_string('operator_and'),
-            default                    => get_string('operator_or'),
-        };
+        $isand = $this->op === self::OP_AND;
+        $which = $isand ? 'all' : 'any';
+        $intro = $discount === ''
+            ? get_string("offer_subset_desc_$which", 'enrol_wallet')
+            : get_string("offer_set_desc_$which", 'enrol_wallet', $discount);
+        $join = get_string($isand ? 'operator_and' : 'operator_or');
 
         $finallist = [];
 
@@ -161,7 +172,7 @@ class offers_set extends offer_item {
             }
         }
         $contextdata = [
-            'issubset' => $this->subcondition,
+            'issubset' => $discount === '',
             'intro'    => $intro,
             'list'     => $finallist,
             'join'     => $join,

@@ -152,7 +152,7 @@ final class mobile_coupon_test extends \advanced_testcase {
 
         $page = \enrol_wallet\output\mobile::mobile_wallet();
         $this->assertStringNotContainsString('walletUseCoupon', $page['templates'][0]['html']);
-        $this->assertSame('', $page['javascript']);
+        $this->assertStringNotContainsString('enrol_wallet_mobile_coupon', $page['javascript']);
         $this->assertFalse($this->use_coupon('MANY')['status']);
         $this->assertEquals(0, (new balance($this->user->id))->get_main_balance());
     }

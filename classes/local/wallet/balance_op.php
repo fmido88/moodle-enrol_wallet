@@ -26,6 +26,7 @@ use enrol_wallet\local\discounts\discount_rules as discounts;
 use enrol_wallet\local\entities\cm;
 use enrol_wallet\local\entities\instance;
 use enrol_wallet\local\entities\section;
+use enrol_wallet\local\utils\mobile;
 use enrol_wallet\local\utils\timedate;
 use enrol_wallet\notifications;
 use enrol_wallet\payment\item;
@@ -204,6 +205,12 @@ class balance_op extends balance {
      * @var bool
      */
     private bool $transferred = false;
+
+    /**
+     * The description of the debit of a transfer.
+     * @var string
+     */
+    private string $transferdesc = '';
 
     /**
      * How many locked operations of this object are running (a credit can run a discount credit inside).
@@ -567,6 +574,10 @@ class balance_op extends balance {
 
         switch ($for) {
             case self::USER:
+                if ($this->transferdesc !== '') {
+                    $description = $this->transferdesc;
+                    break;
+                }
                 $chargerid = !empty($thingid) ? $thingid : $USER->id;
                 $charger = \core_user::get_user($chargerid, '*', MUST_EXIST);
                 $a['charger'] = fullname($charger);
@@ -1215,7 +1226,19 @@ class balance_op extends balance {
         $unknownerror = get_string('error');
 
         // Debit the sender.
-        if (!$this->debit($debit, self::USER, $receiver->id)) {
+        $this->transferdesc = get_string($fee > 0 ? 'transferout_fee_desc' : 'transferout_desc', 'enrol_wallet', [
+            'amount' => mobile::format_amount($credit),
+            'user'   => fullname($receiver),
+            'fee'    => mobile::format_amount($fee),
+        ]);
+
+        try {
+            $debited = $this->debit($debit, self::USER, $receiver->id);
+        } finally {
+            $this->transferdesc = '';
+        }
+
+        if (!$debited) {
             return $unknownerror;
         }
         $debitid = (int)$this->transactionid;
@@ -1232,7 +1255,9 @@ class balance_op extends balance {
         $done = false;
 
         try {
-            $done = $op->credit($credit, self::C_TRANSFER, $this->userid, $desc, false);
+            $received = ['amount' => mobile::format_amount($credit), 'user' => fullname($USER)];
+            $received = get_string('transferin_desc', 'enrol_wallet', $received);
+            $done = $op->credit($credit, self::C_TRANSFER, $this->userid, $received, false);
         } catch (\moodle_exception $e) {
             $unknownerror = $e->getMessage();
         }

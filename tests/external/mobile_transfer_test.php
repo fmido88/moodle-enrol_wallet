@@ -104,6 +104,13 @@ final class mobile_transfer_test extends \advanced_testcase {
         $this->assertTrue($this->transfer('receiver@example.com', 30, 33)['status']);
         $this->assert_balances(67, 30);
 
+        // Each of them sees the other one in the transaction.
+        $descriptions = $DB->get_records_menu('enrol_wallet_transactions', ['opby' => 'user'], '', 'userid, descripe');
+        $expected = 'Sent 30.00 EGP to ' . fullname($this->receiver) . ', with a transfer fee of 3.00 EGP';
+        $this->assertSame($expected, $descriptions[$this->sender->id]);
+        $received = $DB->get_field('enrol_wallet_transactions', 'descripe', ['userid' => $this->receiver->id], MUST_EXIST);
+        $this->assertStringContainsString('Received 30.00 EGP from ' . fullname($this->sender), $received);
+
         $repeated = $this->transfer('receiver@example.com', 30, 33);
         $this->assertTrue($repeated['status']);
         $this->assertSame(get_string('mobile_transferrepeated', 'enrol_wallet'), $repeated['message']);

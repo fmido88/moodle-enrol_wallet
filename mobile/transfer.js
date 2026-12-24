@@ -53,13 +53,23 @@ const confirmTransfer = async(email, check) => {
     return confirmed;
 };
 
+/**
+ * Read an amount. Arabic and Persian keyboards type their own digits, and a comma or an Arabic decimal separator.
+ *
+ * @param {string} value
+ * @return {number} NaN if it is not a number.
+ */
+const readAmount = (value) => Number(String(value || '').trim()
+    .replace(/[\u0660-\u0669]/g, (digit) => digit.charCodeAt(0) - 0x0660)
+    .replace(/[\u06F0-\u06F9]/g, (digit) => digit.charCodeAt(0) - 0x06F0)
+    .replace(/[,\u060C\u066B]/, '.'));
+
 // The button of the page calls this.
 this.walletTransfer = async() => {
     const form = context.CONTENT_OTHERDATA;
     const params = {
         email: String(form.email || '').trim(),
-        // Arabic keyboards can type a comma or an Arabic decimal separator.
-        amount: Number(String(form.amount || '').trim().replace(/[,\u066B]/, '.')),
+        amount: readAmount(form.amount),
         category: Number(form.category || 0),
     };
 
@@ -68,6 +78,8 @@ this.walletTransfer = async() => {
 
         return;
     }
+
+    let sent = false;
 
     try {
         const check = await callService('enrol_wallet_mobile_transfer', params);
@@ -82,6 +94,7 @@ this.walletTransfer = async() => {
             return;
         }
 
+        sent = true;
         const outcome = await callService('enrol_wallet_mobile_transfer', {...params, confirm: 1, expected: check.debit});
 
         context.CoreDomUtilsProvider.showAlert('', escapeText(outcome.message || text('transfererror')));
@@ -92,6 +105,14 @@ this.walletTransfer = async() => {
             context.refreshContent(false);
         }
     } catch (error) {
+        if (sent) {
+            // No answer does not mean that nothing was sent: the server may have finished after the connection was lost.
+            await forgetBalance();
+            context.CoreDomUtilsProvider.showAlert('', escapeText(text('transfererror')));
+
+            return;
+        }
+
         context.CoreDomUtilsProvider.showErrorModalDefault(error, text('transfererror'));
     }
 };

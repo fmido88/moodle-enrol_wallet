@@ -199,20 +199,37 @@ final class mobile_test extends \advanced_testcase {
     public function test_offers_set_wording(): void {
         $course = $this->getDataGenerator()->create_course();
         $time = ['type' => 'time', 'from' => time() - DAYSECS, 'to' => time() + DAYSECS];
-        $describe = static function (string $op, int $count) use ($course, $time): string {
-            $sub = [];
+        $set = static fn(string $op, array ...$sub): array => ['type' => 'set', 'op' => $op, 'sub' => $sub];
+        $describe = static function (array $offer) use ($course): string {
+            $offer = json_decode(json_encode($offer + ['discount' => 20]));
+            $html = helper::clean_list((new offers_set($offer, $course->id))->get_description());
 
-            for ($i = 1; $i <= $count; $i++) {
-                $sub[$i] = (object)$time;
-            }
-            $offer = (object)['type' => 'set', 'discount' => 20, 'op' => $op, 'sub' => $sub];
-
-            return helper::clean_text((new offers_set($offer, $course->id))->get_description());
+            return preg_replace('/ ?if you purchase[^<]*/', 'TIME', $html);
         };
 
-        $this->assertStringContainsString('20% DISCOUNT when all of these conditions are met:', $describe('AND', 2));
-        $this->assertStringContainsString('20% DISCOUNT when any of these conditions is met:', $describe('OR', 2));
-        $this->assertStringContainsString('20% DISCOUNT when this condition is met:', $describe('AND', 1));
+        $two = '<ul><li>TIME</li><li>TIME</li></ul>';
+        $this->assertSame("20% DISCOUNT with all of these conditions:$two", $describe($set('AND', $time, $time)));
+        $this->assertSame("20% DISCOUNT with any of these conditions:$two", $describe($set('OR', $time, $time)));
+
+        // One condition needs no list, at any level.
+        $this->assertSame('20% DISCOUNTTIME', $describe($set('AND', $time)));
+        $this->assertSame('20% DISCOUNTTIME', $describe($set('AND', $set('OR', $time))));
+        $nested = $set('AND', $set('AND', $set('OR', $set('AND', $time, $time), $set('AND', $time))));
+        $this->assertSame(
+            "20% DISCOUNT with any of these conditions:<ul><li>All of these conditions:$two</li><li>TIME</li></ul>",
+            $describe($nested)
+        );
+    }
+
+    /**
+     * Only well closed lists stay in the texts of the app.
+     */
+    public function test_clean_list(): void {
+        $html = '<b>a</b> &lt;b&gt;<ul class="x"><li onclick="y">c<br>{{d}}</li></ul>';
+        $this->assertSame('a &lt;b&gt;<ul><li>c d</li></ul>', helper::clean_list($html));
+        $this->assertSame('a b', helper::clean_list('a</li> <ul>b'));
+        $this->assertSame('a b', helper::clean_list('<ul><li>a </ul></li>b'));
+        $this->assertSame('', helper::clean_list(null));
     }
 
     /**

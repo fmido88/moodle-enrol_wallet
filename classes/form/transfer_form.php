@@ -19,6 +19,7 @@ namespace enrol_wallet\form;
 use core_course_category;
 use core_user;
 use enrol_wallet\local\config;
+use enrol_wallet\local\utils\mobile;
 use enrol_wallet\local\wallet\balance;
 
 defined('MOODLE_INTERNAL') || die();
@@ -191,7 +192,7 @@ class transfer_form extends \moodleform {
         if (empty($data['amount']) || $data['amount'] < 0) {
             $errors['amount'] = get_string('charger_novalue', 'enrol_wallet');
         } else if ($data['amount'] < $condition) {
-            $errors['amount'] = get_string('mintransfer', 'enrol_wallet', $condition);
+            $errors['amount'] = get_string('mintransfer', 'enrol_wallet', mobile::format_amount($condition));
         }
 
         if (!empty($data['category'])) {
