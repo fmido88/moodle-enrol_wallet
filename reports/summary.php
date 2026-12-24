@@ -122,6 +122,8 @@ if ($showowed) {
 
 // The rows of a table with raw numbers. The names of the first column are formatted, ready for html.
 $getrows = function (string $name) use (&$start, &$end): array {
+    global $DB;
+
     $rows = [];
 
     switch ($name) {
