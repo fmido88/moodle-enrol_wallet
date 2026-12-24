@@ -1009,4 +1009,30 @@ class settings {
         $page->hide_if('enrol_wallet/awardcreteria', 'enrol_wallet/awards');
         $page->hide_if('enrol_wallet/awardvalue', 'enrol_wallet/awards');
     }
+
+    /**
+     * What the Moodle app can do with the wallet.
+     * @param  admin_settingpage $page
+     * @return void
+     */
+    protected function load_mobileapp_settings_tab(admin_settingpage $page) {
+        $page->add(new admin_setting_heading(
+            'enrol_wallet_mobileapp',
+            get_string('mobileapp', 'enrol_wallet'),
+            get_string('mobile_heading_desc', 'enrol_wallet')
+        ));
+
+        foreach (['mobile_spend', 'mobile_coupons', 'mobile_weblink'] as $name) {
+            $setting = new admin_setting_configcheckbox(
+                "enrol_wallet/$name",
+                get_string($name, 'enrol_wallet'),
+                get_string("{$name}_desc", 'enrol_wallet'),
+                0
+            );
+            $setting->set_updatedcallback([mobile::class, 'settings_updated']);
+            $page->add($setting);
+        }
+
+        $page->hide_if('enrol_wallet/mobile_coupons', 'enrol_wallet/mobile_spend');
+    }
 }

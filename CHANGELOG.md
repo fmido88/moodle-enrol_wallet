@@ -1,5 +1,13 @@
 # Wallet Enrollment for Moodle #
 ==========
+## V 6.4.0 ##
+- New wallet dashboard: the total of all wallets, the refundable part, debts, users with a balance, the activity of the last 30 days, and the links of all management pages in groups. It replaces the list "Extra by wallet enrollments" in the site administration.
+- Moodle app: a wallet page in the main menu with the balance, the balance of each category and the transactions.
+- Moodle app: enrol in a course from the app and pay from the wallet, with the price after discount, a confirmation, and an optional discount coupon. Nothing is charged if the price changed after the confirmation.
+- New settings tab "Moodle app": enrol in the app, coupons in the app, and links to the website to top up. All are off by default, check the rules of the app stores before you enable them.
+- The tellers of the top up options no longer call a function that is deprecated on Moodle 5.3.
+- The email link of the referral page has the site name, the gift and the sign up link instead of raw placeholders.
+
 ## V 6.3.1 ##
 - Security: the web service `enrol_wallet_get_user_balance` returned the balance of any user to any logged in user. It now needs the capability `enrol/wallet:viewotherbalance` for the balance of others.
 - Two requests of the same user for the same course at the same moment (two devices, or a repeated web service request) are charged once. The second one finds the user enrolled and does nothing.

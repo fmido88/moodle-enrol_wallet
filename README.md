@@ -137,9 +137,19 @@ Settings are in _Site administration > Plugins > Enrolments > Wallet enrolment_.
 1. Enable the plugin in _Site administration > Plugins > Enrolments > Manage enrol plugins_.
 2. In the settings, choose the wallet source and the currency. To sell balance online, set a payment account.
 3. In a course, go to _Participants > Enrolment methods_, add or edit the wallet instance and set its cost. New courses get an instance automatically when that setting is on.
-4. Give users credit: use the charging page in the _Extra by wallet enrollments_ admin category, coupons, or let users top up themselves on the wallet page (`/enrol/wallet/wallet.php`).
+4. Give users credit: use the charging page in _Site administration > Wallet > Wallet dashboard_, coupons, or let users top up themselves on the wallet page (`/enrol/wallet/wallet.php`).
 5. The student opens the course, checks the cost, presses _Purchase_ and confirms.
-6. To edit many courses at once, use _Wallet enrol instances bulk edit_ in the _Extra by wallet enrollments_ admin category. Empty fields and "no change" keep the present values.
+6. To edit many courses at once, use _Wallet enrol instances bulk edit_ in the wallet dashboard. Empty fields and "no change" keep the present values.
+
+## Moodle app ##
+
+The Moodle app shows a "Wallet" page in the main menu with the balance and the transactions of the user. The settings tab "Moodle app" can add more, everything is off by default:
+
+* **Enrol in the app**: users see the price after discount, confirm, and pay from their wallet inside the app.
+* **Coupons in the app**: a discount coupon can be typed when enrolling in the app.
+* **Link to the website**: buttons that open the wallet page of the site to top up.
+
+Card and gateway payments always happen on the website. The app stores can restrict selling digital content with a balance or coupons bought outside the app, and links to such pages. Check their rules before you enable these settings.
 
 ## Privacy ##
 

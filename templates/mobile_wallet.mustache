@@ -1,0 +1,81 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template enrol_wallet/mobile_wallet
+
+    Moodle app page: the wallet of the current user.
+
+    Example context (json):
+    {
+        "firstpage": true,
+        "total": "150.00 EGP",
+        "main": "100.00 EGP",
+        "refundable": "120.00 EGP",
+        "nonrefundable": "30.00 EGP",
+        "hascategories": true,
+        "categories": [{"name": "Science", "total": "50.00 EGP"}],
+        "topupurl": "https://example.com/enrol/wallet/wallet.php",
+        "hastransactions": true,
+        "transactions": [
+            {
+                "credit": true,
+                "type": "Credit",
+                "amount": "+100.00 EGP",
+                "balance": "150.00 EGP",
+                "description": "Top up",
+                "time": "23/12/26, 10:00"
+            }
+        ],
+        "hasolder": true,
+        "olderpage": 1,
+        "hasnewer": false,
+        "newerpage": 0
+    }
+}}
+{{#firstpage}}
+{{> enrol_wallet/mobile_balance }}
+{{/firstpage}}
+<ion-list>
+    <ion-item-divider>
+        <ion-label><h2>{{#str}}transactions, enrol_wallet{{/str}}</h2></ion-label>
+    </ion-item-divider>
+    {{#transactions}}
+    <ion-item class="ion-text-wrap">
+        <ion-label>
+            <p class="item-heading">{{description}}{{^description}}{{type}}{{/description}}</p>
+            <p>{{time}}</p>
+            <p>{{#str}}balance, enrol_wallet{{/str}}: {{balance}}</p>
+        </ion-label>
+        <ion-note slot="end" color="{{#credit}}success{{/credit}}{{^credit}}danger{{/credit}}">{{amount}}</ion-note>
+    </ion-item>
+    {{/transactions}}
+    {{^hastransactions}}
+    <ion-item><ion-label><p>{{#str}}mobile_notransactions, enrol_wallet{{/str}}</p></ion-label></ion-item>
+    {{/hastransactions}}
+</ion-list>
+{{#hasolder}}
+<ion-button expand="block" fill="outline" class="ion-margin" core-site-plugins-new-content samePage="true"
+    component="enrol_wallet" method="mobile_wallet" [args]="{page: {{olderpage}} }">
+    {{#str}}mobile_older, enrol_wallet{{/str}}
+</ion-button>
+{{/hasolder}}
+{{#hasnewer}}
+<ion-button expand="block" fill="outline" class="ion-margin" core-site-plugins-new-content samePage="true"
+    component="enrol_wallet" method="mobile_wallet" [args]="{page: {{newerpage}} }">
+    {{#str}}mobile_newer, enrol_wallet{{/str}}
+</ion-button>
+{{/hasnewer}}

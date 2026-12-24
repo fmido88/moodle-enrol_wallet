@@ -54,6 +54,9 @@ use stdClass;
  * @property string $lowbalancenotice
  * @property string $maxenrolled
  * @property string $mintransfer
+ * @property string $mobile_coupons            If coupons can be used in the Moodle app (bool).
+ * @property string $mobile_spend              If the balance can be spent in the Moodle app (bool).
+ * @property string $mobile_weblink            If the Moodle app links to the wallet pages of the site (bool).
  * @property string $mywalletnav
  * @property string $newenrols
  * @property string $newusergift

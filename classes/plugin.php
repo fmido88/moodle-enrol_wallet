@@ -34,6 +34,7 @@ use enrol_wallet\local\restriction\frontend;
 use enrol_wallet\local\restriction\info;
 use enrol_wallet\local\urls\actions;
 use enrol_wallet\local\urls\pages;
+use enrol_wallet\local\utils\mobile;
 use enrol_wallet\local\utils\options;
 use enrol_wallet\local\utils\payment;
 use enrol_wallet\local\utils\timedate;
@@ -998,6 +999,12 @@ class enrol_wallet_plugin extends enrol_plugin {
         $instanceinfo->type = $this->get_name();
         $instanceinfo->name = $this->get_instance_name($instance);
         $instanceinfo->status = $this->can_self_enrol($instance);
+
+        // The Moodle app hides a method without a true status. When only the balance is missing, the app must offer the
+        // enrolment to show the price and what is missing. The balance is checked again before the user pays.
+        if (mobile::can_spend() && mobile::is_low_balance($instanceinfo->status)) {
+            $instanceinfo->status = true;
+        }
         $instanceinfo->cost = $this->get_cost_after_discount($USER->id, $instance);
 
         return $instanceinfo;

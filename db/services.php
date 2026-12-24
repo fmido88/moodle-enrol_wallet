@@ -56,6 +56,18 @@ $functions = [
         'services'    => [],
         'ajax'        => true,
     ],
+    'enrol_wallet_mobile_quote' => [
+        'classname'   => 'enrol_wallet\external\mobile_quote',
+        'description' => 'Get the price of a course for the current user, for the Moodle app.',
+        'type'        => 'read',
+        'services'    => [MOODLE_OFFICIAL_MOBILE_SERVICE],
+    ],
+    'enrol_wallet_mobile_enrol' => [
+        'classname'   => 'enrol_wallet\external\mobile_enrol',
+        'description' => 'Enrol the current user and pay from the wallet, for the Moodle app.',
+        'type'        => 'write',
+        'services'    => [MOODLE_OFFICIAL_MOBILE_SERVICE],
+    ],
     'enrol_wallet_get_offer_form_fragment' => [
         'classname'   => 'enrol_wallet\external\offers_form',
         'methodname'  => 'get_form_fragment',
