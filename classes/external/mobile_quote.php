@@ -24,7 +24,6 @@ use core_external\external_function_parameters;
 use core_external\external_single_structure;
 use core_external\external_value;
 use enrol_wallet\local\coupons\coupons;
-use enrol_wallet\local\urls\pages;
 use enrol_wallet\local\utils\mobile;
 
 /**
@@ -80,40 +79,17 @@ class mobile_quote extends external_api {
         $course = get_course($instance->courseid);
         $coursename = format_string($course->fullname, true, ['context' => context_course::instance($course->id)]);
 
-        return [
-            'coursename'    => mobile::clean_text($coursename),
-            'cost'          => $quote['cost'],
-            'costafter'     => $quote['costafter'],
-            'costtext'      => mobile::format_amount($quote['cost']),
-            'costaftertext' => mobile::format_amount($quote['costafter']),
-            'balancetext'   => mobile::format_amount($quote['balance']),
-            'canenrol'      => $quote['canenrol'],
-            'lowbalance'    => $quote['lowbalance'],
-            'message'       => $quote['message'],
-            'coupons'       => mobile::can_use_coupons(),
-            'couponerror'   => $couponerror ?? '',
-            'topupurl'      => mobile::can_link_website() ? pages::WALLET->url()->out(false) : '',
-        ];
+        $quote['canpay'] = $quote['canenrol'];
+        $quote['couponerror'] = (string)$couponerror;
+
+        return mobile::export_quote($coursename, $quote);
     }
 
     /**
-     * Return values. The texts are plain and can have any character, the script of the app escapes them.
+     * Return values.
      * @return external_single_structure
      */
     public static function execute_returns(): external_single_structure {
-        return new external_single_structure([
-            'coursename'    => new external_value(PARAM_RAW, 'The name of the course'),
-            'cost'          => new external_value(PARAM_FLOAT, 'The price before discount'),
-            'costafter'     => new external_value(PARAM_FLOAT, 'The price after discount'),
-            'costtext'      => new external_value(PARAM_TEXT, 'The price before discount with the currency'),
-            'costaftertext' => new external_value(PARAM_TEXT, 'The price after discount with the currency'),
-            'balancetext'   => new external_value(PARAM_TEXT, 'The balance that can pay for this course, with the currency'),
-            'canenrol'      => new external_value(PARAM_BOOL, 'If the user can enrol now'),
-            'lowbalance'    => new external_value(PARAM_BOOL, 'If only the balance prevents the enrolment'),
-            'message'       => new external_value(PARAM_RAW, 'Why the user cannot enrol, or empty'),
-            'coupons'       => new external_value(PARAM_BOOL, 'If a discount coupon can be typed in the app'),
-            'couponerror'   => new external_value(PARAM_RAW, 'Why the coupon was refused, or empty'),
-            'topupurl'      => new external_value(PARAM_URL, 'The wallet page of the site, empty if the app must not link to it'),
-        ]);
+        return mobile::get_quote_structure();
     }
 }

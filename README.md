@@ -145,7 +145,7 @@ Settings are in _Site administration > Plugins > Enrolments > Wallet enrolment_.
 
 The Moodle app shows a "Wallet" page in the main menu with the balance and the transactions of the user. The settings tab "Moodle app" can add more, everything is off by default:
 
-* **Enrol in the app**: users see the price after discount, confirm, and pay from their wallet inside the app.
+* **Pay from the wallet in the app**: users see the price after discount, confirm, and pay from their wallet inside the app, to enrol in a course and to open an activity or a section with the restriction of availability_wallet 6.1.0 or later.
 * **Coupons in the app**: a coupon that adds money can be used in the wallet page of the app, and a discount coupon can be typed when enrolling in the app.
 * **Link to the website**: buttons that open the wallet page of the site to top up.
 

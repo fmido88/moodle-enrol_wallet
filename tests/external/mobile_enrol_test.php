@@ -120,10 +120,10 @@ final class mobile_enrol_test extends externallib_advanced_testcase {
      */
     public function test_enrol(): void {
         $quote = $this->quote();
-        $this->assertSame('Physics', $quote['coursename']);
+        $this->assertSame('Physics', $quote['name']);
         $this->assertEquals(80, $quote['costafter']);
         $this->assertSame('100.00 EGP', $quote['balancetext']);
-        $this->assertTrue($quote['canenrol']);
+        $this->assertTrue($quote['canpay']);
         $this->assert_state(100, false);
 
         $this->assertTrue($this->enrol(80)['status']);
@@ -153,7 +153,7 @@ final class mobile_enrol_test extends externallib_advanced_testcase {
             ->create_wallet_instance(['courseid' => $this->course->id, 'cost' => 130]);
 
         $quote = $this->quote();
-        $this->assertFalse($quote['canenrol']);
+        $this->assertFalse($quote['canpay']);
         $this->assertTrue($quote['lowbalance']);
         $this->assertStringContainsString('30.00 EGP', $quote['message']);
         $this->assertSame('', $quote['topupurl']);
@@ -204,14 +204,14 @@ final class mobile_enrol_test extends externallib_advanced_testcase {
         $generator->create_wallet_coupon(['code' => 'half', 'type' => 'percent', 'value' => 50]);
         config::make()->mobile_coupons = 1;
 
-        $this->assertFalse($this->quote()['canenrol']);
+        $this->assertFalse($this->quote()['canpay']);
 
         $quote = $this->quote('half');
-        $this->assertTrue($quote['canenrol']);
+        $this->assertTrue($quote['canpay']);
         $this->assertEquals(65, $quote['costafter']);
 
         // Without the coupon it is still too expensive.
-        $this->assertFalse($this->quote()['canenrol']);
+        $this->assertFalse($this->quote()['canpay']);
         $this->assertFalse($this->enrol(65)['status']);
         $this->assert_state(100, false);
 

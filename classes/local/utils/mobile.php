@@ -19,10 +19,13 @@ namespace enrol_wallet\local\utils;
 use core\exception\moodle_exception;
 use core\lock\lock_config;
 use core_course_category;
+use core_external\external_single_structure;
+use core_external\external_value;
 use enrol_wallet\local\config;
 use enrol_wallet\local\coupons\areas\enrol as enrol_area;
 use enrol_wallet\local\coupons\areas\topup as topup_area;
 use enrol_wallet\local\coupons\coupons;
+use enrol_wallet\local\urls\pages;
 use enrol_wallet\local\wallet\balance;
 use enrol_wallet_plugin;
 use stdClass;
@@ -117,6 +120,30 @@ class mobile {
     }
 
     /**
+     * A script of the app with its strings and the common functions.
+     *
+     * @param  string[] $files   the scripts of the page, as paths in the directory of the site.
+     * @param  string[] $names   the strings of enrol_wallet that they use, without "mobile_".
+     * @param  string[] $strings other values for the scripts by name. A "%a%" is replaced by the script.
+     * @return string
+     */
+    public static function get_script(array $files, array $names, array $strings = []): string {
+        global $CFG;
+
+        $strings['cancel'] = get_string('cancel');
+
+        foreach ($names as $name) {
+            $strings[$name] = get_string('mobile_' . $name, 'enrol_wallet', '%a%');
+        }
+
+        $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE;
+        $files = ['/enrol/wallet/mobile/common.js', '/enrol/wallet/mobile/pay.js', ...$files];
+
+        return 'const WALLET_STRINGS = ' . json_encode($strings, $flags) . ";\n"
+            . implode("\n", array_map(fn($file) => file_get_contents($CFG->dirroot . $file), $files));
+    }
+
+    /**
      * Format an amount with the currency of the wallet.
      *
      * @param  float  $amount
@@ -154,17 +181,18 @@ class mobile {
      * the app is alone. The caller must call coupons::unset_session_coupon() at the end.
      *
      * @param  string      $code
-     * @param  int         $instanceid
+     * @param  int         $areaid the id of the enrolment instance, the activity or the section.
+     * @param  int         $area   what the coupon is used for: a wallet enrolment by default.
      * @return string|null the error, or null if the coupon was accepted.
      */
-    public static function use_discount_coupon(string $code, int $instanceid): ?string {
+    public static function use_discount_coupon(string $code, int $areaid, int $area = enrol_area::AREA): ?string {
         if (!self::can_use_coupons()) {
             return get_string('mobile_couponsdisabled', 'enrol_wallet');
         }
 
         $code = coupons::resolve_code($code);
         $coupon = new coupons($code);
-        $valid = $coupon->validate_coupon(enrol_area::AREA, $instanceid);
+        $valid = $coupon->validate_coupon($area, $areaid);
 
         if ($valid !== true) {
             return self::clean_text(\is_string($valid) ? $valid : get_string('coupon_notexist', 'enrol_wallet'));
@@ -280,6 +308,53 @@ class mobile {
             'lowbalance' => $lowbalance,
             'message'    => $message,
         ];
+    }
+
+    /**
+     * A price as an answer to the app, see get_quote_structure().
+     *
+     * @param  string $name  what is paid for, formatted as html.
+     * @param  array  $quote cost, costafter, balance (floats), canpay, lowbalance (bool), message and couponerror
+     * @return array
+     */
+    public static function export_quote(string $name, array $quote): array {
+        return [
+            'name'          => self::clean_text($name),
+            'cost'          => $quote['cost'],
+            'costafter'     => $quote['costafter'],
+            'costtext'      => self::format_amount($quote['cost']),
+            'costaftertext' => self::format_amount($quote['costafter']),
+            'balancetext'   => self::format_amount($quote['balance']),
+            'canpay'        => $quote['canpay'],
+            'lowbalance'    => $quote['lowbalance'],
+            'message'       => $quote['message'],
+            'coupons'       => self::can_use_coupons(),
+            'couponerror'   => $quote['couponerror'],
+            'topupurl'      => self::can_link_website() ? pages::WALLET->url()->out(false) : '',
+        ];
+    }
+
+    /**
+     * The answer of the web services that give a price to the app. The texts are plain and can have any character, the
+     * script of the app escapes them.
+     *
+     * @return external_single_structure
+     */
+    public static function get_quote_structure(): external_single_structure {
+        return new external_single_structure([
+            'name'          => new external_value(PARAM_RAW, 'What is paid for'),
+            'cost'          => new external_value(PARAM_FLOAT, 'The price before discount'),
+            'costafter'     => new external_value(PARAM_FLOAT, 'The price after discount'),
+            'costtext'      => new external_value(PARAM_TEXT, 'The price before discount with the currency'),
+            'costaftertext' => new external_value(PARAM_TEXT, 'The price after discount with the currency'),
+            'balancetext'   => new external_value(PARAM_TEXT, 'The balance that can pay for it, with the currency'),
+            'canpay'        => new external_value(PARAM_BOOL, 'If the user can pay now'),
+            'lowbalance'    => new external_value(PARAM_BOOL, 'If only the balance prevents the payment'),
+            'message'       => new external_value(PARAM_RAW, 'Why the user cannot pay, or empty'),
+            'coupons'       => new external_value(PARAM_BOOL, 'If a discount coupon can be typed in the app'),
+            'couponerror'   => new external_value(PARAM_RAW, 'Why the coupon was refused, or empty'),
+            'topupurl'      => new external_value(PARAM_URL, 'The wallet page of the site, empty if the app must not link to it'),
+        ]);
     }
 
     /**

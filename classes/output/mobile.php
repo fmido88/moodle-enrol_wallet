@@ -73,7 +73,7 @@ class mobile {
             'cancoupon'       => $page === 0 && helper::can_use_coupons(),
         ];
         $script = $data['cancoupon']
-            ? self::get_script('wallet', ['couponapply', 'couponcode', 'couponerror', 'couponuse'])
+            ? helper::get_script(['/enrol/wallet/mobile/wallet.js'], ['couponapply', 'couponcode', 'couponerror', 'couponuse'])
             : '';
 
         return helper::page($OUTPUT->render_from_template('enrol_wallet/mobile_wallet', $data), $script);
@@ -86,34 +86,15 @@ class mobile {
      * @return array
      */
     public static function mobile_enrol(array $args = []): array {
-        return helper::page('', self::get_script('enrol', [
-            'couponapply', 'couponplaceholder', 'enrolfor', 'enrolfree', 'enroltitle', 'error', 'price', 'topupsite',
-            'yourbalance',
-        ]));
-    }
-
-    /**
-     * A script of the app with its strings and the common functions.
-     *
-     * @param  string   $file  name of the file in the directory "mobile"
-     * @param  string[] $names the strings of the script, without "mobile_"
-     * @return string
-     */
-    private static function get_script(string $file, array $names): string {
-        global $CFG;
-
-        $strings = ['cancel' => get_string('cancel')];
-
-        foreach ($names as $name) {
-            // The script replaces the marker with the value.
-            $strings[$name] = get_string('mobile_' . $name, 'enrol_wallet', '%a%');
-        }
-
-        $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE;
-        $directory = $CFG->dirroot . '/enrol/wallet/mobile';
-
-        return 'const WALLET_STRINGS = ' . json_encode($strings, $flags) . ";\n"
-            . file_get_contents("$directory/common.js") . "\n" . file_get_contents("$directory/$file.js");
+        return helper::page('', helper::get_script(
+            ['/enrol/wallet/mobile/enrol.js'],
+            ['couponapply', 'couponplaceholder', 'error', 'price', 'topupsite', 'yourbalance'],
+            [
+                'title'   => get_string('mobile_enroltitle', 'enrol_wallet'),
+                'pay'     => get_string('mobile_enrolfor', 'enrol_wallet', '%a%'),
+                'payfree' => get_string('mobile_enrolfree', 'enrol_wallet'),
+            ]
+        ));
     }
 
     /**

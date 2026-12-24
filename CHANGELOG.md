@@ -12,7 +12,7 @@
 - Moodle app: a wallet page in the main menu with the balance, the balance of each category and the transactions.
 - Moodle app: enrol in a course from the app and pay from the wallet, with the price after discount, a confirmation, and an optional discount coupon. Nothing is charged if the price changed after the confirmation.
 - Moodle app: use a coupon that adds money to the wallet from the wallet page.
-- New settings tab "Moodle app": enrol in the app, coupons in the app, and links to the website to top up. All are off by default, check the rules of the app stores before you enable them.
+- New settings tab "Moodle app": pay from the wallet in the app, coupons in the app, and links to the website to top up. All are off by default, check the rules of the app stores before you enable them.
 - A discount coupon with a limited number of uses is used up together with the enrolment. Two students who used its last use at the same moment both got the discount, now the second one is not charged and sees that the coupon is used up.
 - PHP 8.2 stopped sometimes with a segmentation fault when the offers page was opened. PHP 8.3 and later were not affected.
 - Resetting a balance runs under the same lock as the other operations.
