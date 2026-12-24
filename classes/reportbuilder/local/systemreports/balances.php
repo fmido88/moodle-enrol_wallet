@@ -20,7 +20,9 @@ use core\lang_string;
 use core_reportbuilder\local\entities\user;
 use core_reportbuilder\local\report\action;
 use core_reportbuilder\system_report;
+use enrol_wallet\local\config;
 use enrol_wallet\local\urls\manage;
+use enrol_wallet\local\wallet\balance as wallet_balance;
 use enrol_wallet\reportbuilder\local\entities\balance;
 
 /**
@@ -81,8 +83,11 @@ class balances extends system_report {
         if ($canviewall && has_capability('enrol/wallet:creditdebit', \core\context\system::instance())) {
             $actions = [
                 'charge' => [manage::CHARGE, 't/add', 'chargingoptions'],
-                'move'   => [manage::MOVE_BALANCE, 't/move', 'movebalance'],
             ];
+
+            if ((int)config::make()->walletsource === wallet_balance::MOODLE) {
+                $actions['move'] = [manage::MOVE_BALANCE, 't/move', 'movebalance'];
+            }
 
             foreach ($actions as $form => [$page, $icon, $string]) {
                 $this->add_action(new action(

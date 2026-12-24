@@ -137,9 +137,9 @@ Settings are in _Site administration > Plugins > Enrolments > Wallet enrolment_.
 1. Enable the plugin in _Site administration > Plugins > Enrolments > Manage enrol plugins_.
 2. In the settings, choose the wallet source and the currency. To sell balance online, set a payment account.
 3. In a course, go to _Participants > Enrolment methods_, add or edit the wallet instance and set its cost. New courses get an instance automatically when that setting is on.
-4. Give users credit: use the charging page in _Site administration > Wallet > Wallet dashboard_, coupons, or let users top up themselves on the wallet page (`/enrol/wallet/wallet.php`).
+4. Give users credit: use the charging page in _Site administration > Plugins > Enrolments > Wallet dashboard_, coupons, or let users top up themselves on the wallet page (`/enrol/wallet/wallet.php`).
 5. The student opens the course, checks the cost, presses _Purchase_ and confirms.
-6. To edit many courses at once, use _Wallet enrol instances bulk edit_ in the wallet dashboard. Empty fields and "no change" keep the present values.
+6. To edit many courses at once, use _Edit the wallet enrolment of many courses_ in the wallet dashboard. Empty fields and "no change" keep the present values.
 
 ## Moodle app ##
 

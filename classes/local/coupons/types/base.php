@@ -667,7 +667,9 @@ abstract class base {
         }
 
         if (!$childclass = self::get_class_name_from_type($data['type'])) {
-            $errors['type'] = get_string('coupon_generator_invalidtype', 'enrol_wallet');
+            $errors['type'] = get_string('coupon_invalidtype', 'enrol_wallet');
+
+            return;
         }
 
         if (empty($data['value']) && $childclass::has_value()) {
