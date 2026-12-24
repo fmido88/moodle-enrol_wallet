@@ -111,6 +111,15 @@ class settings {
      */
     protected function load_source_settings_tab(admin_settingpage $page) {
         global $DB, $OUTPUT;
+
+        $link = html_writer::link(
+            manage::DASHBOARD->url(),
+            get_string('dashboard', 'enrol_wallet'),
+            ['class' => 'btn btn-secondary mb-2']
+        );
+        $about = get_string('dashboard_link_desc', 'enrol_wallet');
+        $page->add(new admin_setting_heading('enrol_wallet_dashboardlink', '', html_writer::div($link) . $about));
+
         // Adding an option to migrate credits, enrol instances and users enrollments from enrol_credit to enrol_wallet.
         $creditplugin = enrol_get_plugin('credit');
 

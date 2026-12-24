@@ -55,4 +55,14 @@ $tasks = [
         'dayofweek' => '*',
         'disabled'  => 0,
     ],
+    [
+        'classname' => '\enrol_wallet\task\check_balances',
+        'blocking'  => 0,
+        'minute'    => 'R',
+        'hour'      => '3',
+        'day'       => '*',
+        'month'     => '*',
+        'dayofweek' => '*',
+        'disabled'  => 0,
+    ],
 ];

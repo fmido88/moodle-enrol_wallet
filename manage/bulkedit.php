@@ -24,6 +24,7 @@
 
 use enrol_wallet\local\urls\actions;
 use enrol_wallet\local\urls\manage;
+use enrol_wallet\output\management_page;
 
 require_once('../../../config.php');
 require_once($CFG->dirroot . '/course/lib.php');
@@ -38,13 +39,9 @@ require_capability('enrol/wallet:manage', $frontpagectx);
 course_require_view_participants($frontpagectx);
 
 // Setup the page.
-$PAGE->set_pagelayout('admin');
-$PAGE->set_context($systemcontext);
-$PAGE->set_url(manage::BULKENROLMENTS->url());
-$PAGE->set_title(get_string('bulkeditor', 'enrol_wallet'));
-$PAGE->set_heading(get_string('bulkeditor_head', 'enrol_wallet'));
+$page = management_page::setup(manage::BULKENROLMENTS, get_string('bulkeditor', 'enrol_wallet'));
 
-echo $OUTPUT->header();
+echo $page->header();
 $form = new MoodleQuickForm('courses', 'post', actions::BULKENROLMENTS->url());
 
 // Prepare the course selector.

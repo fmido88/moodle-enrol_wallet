@@ -41,6 +41,9 @@ class summary_form extends \moodleform {
     #[\Override()]
     public function definition() {
         $mform = $this->_form;
+        // The open tab stays open with the new period.
+        $mform->addElement('hidden', 'table', $this->_customdata['table'] ?? '');
+        $mform->setType('table', PARAM_ALPHA);
         $years = ['startyear' => 2010, 'stopyear' => (int)userdate(timedate::time(), '%Y')];
         $mform->addElement('date_selector', 'datefrom', get_string('datefrom', 'enrol_wallet'), $years);
         $mform->addElement('date_selector', 'dateto', get_string('dateto', 'enrol_wallet'), $years);

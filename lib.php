@@ -28,8 +28,8 @@ use enrol_wallet\local\referral\code;
 use enrol_wallet\local\referral\hold;
 use enrol_wallet\local\urls\manage;
 use enrol_wallet\local\urls\pages;
-use enrol_wallet\local\urls\reports;
 use enrol_wallet\local\wallet\balance;
+use enrol_wallet\output\dashboard;
 use enrol_wallet\output\helper;
 use enrol_wallet\output\static_renderer;
 use enrol_wallet\output\topup_options;
@@ -154,19 +154,10 @@ function enrol_wallet_extend_navigation_frontpage(navigation_node $parentnode, s
 
     $context = context_system::instance();
 
-    $captransactions = has_capability('enrol/wallet:transaction', $context);
-    $capcredit = has_capability('enrol/wallet:creditdebit', $context);
-    $capbulkedit = has_capability('enrol/wallet:bulkedit', $context);
-    $capcouponview = has_capability('enrol/wallet:viewcoupon', $context);
-    $capcouponcreate = has_capability('enrol/wallet:createcoupon', $context);
-    $capcouponedit = has_capability('enrol/wallet:editcoupon', $context);
-    $hassiteconfig = has_capability('moodle/site:config', $context);
-
-    $any = ($captransactions || $capcredit || $capbulkedit || $capcouponview || $capcouponcreate);
     $config = config::make();
-    $ismoodle = $config->walletsource == balance::MOODLE;
 
-    if ($hassiteconfig && $any) {
+    // The dashboard has the links of all pages that this user may open.
+    if (dashboard::can_access()) {
         $node = navigation_node::create(
             get_string('dashboard', 'enrol_wallet'),
             manage::DASHBOARD->url(),
@@ -176,100 +167,6 @@ function enrol_wallet_extend_navigation_frontpage(navigation_node $parentnode, s
             null
         );
         $parentnode->add_node($node);
-    } else {
-        if ($capcredit) {
-            // Adding page to charge wallets of other users.
-            $node = navigation_node::create(
-                get_string('chargingoptions', 'enrol_wallet'),
-                manage::CHARGE->url(),
-                navigation_node::TYPE_CUSTOM,
-                'enrol_wallet_charging',
-                'enrol_wallet_charging'
-            );
-            $node->set_show_in_secondary_navigation(true);
-
-            $parentnode->add_node($node);
-        }
-
-        if ($captransactions) {
-            // Adding page to charge wallets of other users.
-            $node = navigation_node::create(
-                get_string('transactions', 'enrol_wallet'),
-                reports::TRANSACTIONS->url(),
-                navigation_node::TYPE_CUSTOM,
-                'wallettransactions',
-                'wallettransactions'
-            );
-            $parentnode->add_node($node);
-        }
-
-        if ($capcouponcreate && $ismoodle) {
-            // Adding page to generate coupons.
-            $node = navigation_node::create(
-                get_string('coupon_generation', 'enrol_wallet'),
-                manage::GENERATE_COUPON->url(),
-                navigation_node::TYPE_CUSTOM,
-                'enrol_wallet_coupongenerate',
-                'enrol_wallet_coupongenerate'
-            );
-            $parentnode->add_node($node);
-        }
-
-        if ($capcouponcreate && $capcouponedit && $ismoodle) {
-            // Adding page to generate coupons.
-            $node = navigation_node::create(
-                get_string('upload_coupons', 'enrol_wallet'),
-                manage::UPLOAD_COUPONS->url(),
-                navigation_node::TYPE_CUSTOM,
-                'enrol_wallet_upload_coupons',
-                'enrol_wallet_upload_coupons'
-            );
-            $parentnode->add_node($node);
-        }
-
-        if ($capcouponview && $ismoodle) {
-            // Adding page to view coupons.
-            $node = navigation_node::create(
-                get_string('coupon_table', 'enrol_wallet'),
-                reports::COUPONS->url(),
-                navigation_node::TYPE_CUSTOM,
-                'enrol_wallet_coupontable',
-                'enrol_wallet_coupontable'
-            );
-            $parentnode->add_node($node);
-
-            // Adding page to view coupons.
-            $node = navigation_node::create(
-                get_string('coupon_usage', 'enrol_wallet'),
-                reports::COUPONS_USAGE->url(),
-                navigation_node::TYPE_CUSTOM,
-                'enrol_wallet_coupon_usage',
-                'enrol_wallet_coupon_usage'
-            );
-            $parentnode->add_node($node);
-        }
-
-        if ($capbulkedit) {
-            // Bulk edit enrollments.
-            $node = navigation_node::create(
-                get_string('bulkeditor', 'enrol_wallet'),
-                manage::BULKENROLMENTS->url(),
-                navigation_node::TYPE_CUSTOM,
-                'enrol_bulkedit',
-                'enrol_bulkedit'
-            );
-            $parentnode->add_node($node);
-
-            // Bulk edit wallet instances.
-            $node = navigation_node::create(
-                get_string('walletbulk', 'enrol_wallet'),
-                manage::BULKINSTANCES->url(),
-                navigation_node::TYPE_CUSTOM,
-                'enrol_wallet_bulkedit',
-                'enrol_wallet_bulkedit',
-            );
-            $parentnode->add_node($node);
-        }
     }
 
     if ((bool)$config->frontpageoffers) {

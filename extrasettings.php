@@ -50,17 +50,17 @@ if (isset($config->walletsource)) {
 // That is because enrolment plugins not loading the settings unless the user has the capability moodle/site:config.
 // Working on solution.
 if ($captransactions || $capbulkedit || $capcouponview || $capcouponcreate || $capcredit) {
-    // Adding new admin category.
+    // The pages below are found here by the search of the administration, but not listed: the dashboard has their links.
     $ADMIN->add('modules', new admin_category(
         'enrol_wallet_settings',
         get_string('bulkfolder', 'enrol_wallet'),
-        false
+        true
     ));
 }
 
-// The dashboard has the links of all the pages below, so they are hidden in the administration menu.
+// Next to the settings of the plugin, where the pages were before.
 if ($ADMIN->locate('enrol_wallet_settings')) {
-    $ADMIN->add('enrol_wallet_settings', new admin_externalpage(
+    $ADMIN->add('enrolments', new admin_externalpage(
         'enrol_wallet_dashboard',
         get_string('dashboard', 'enrol_wallet'),
         manage::DASHBOARD->url(),

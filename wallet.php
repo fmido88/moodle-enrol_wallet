@@ -32,10 +32,10 @@ require_once("$CFG->dirroot/enrol/wallet/locallib.php");
 require_login(null, false);
 
 $context = context_system::instance();
+$tab = optional_param('tab', wallet_tabs::DEFAULT_TAB, PARAM_ALPHA);
+$userid = optional_param('userid', 0, PARAM_INT);
 
-$url = pages::WALLET->url();
-
-$PAGE->set_url($url);
+$PAGE->set_url(pages::WALLET->url($tab === wallet_tabs::DEFAULT_TAB ? [] : ['tab' => $tab]));
 $PAGE->set_context($context);
 
 $title = get_string('wallet', 'enrol_wallet');
@@ -44,7 +44,7 @@ $PAGE->set_heading($title);
 $PAGE->set_title("{$SITE->fullname} | $title");
 $PAGE->set_secondary_navigation(true, true);
 
-$tabs = new wallet_tabs();
+$tabs = new wallet_tabs($tab, $userid);
 
 $renderer = helper::get_wallet_renderer();
 

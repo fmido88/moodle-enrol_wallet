@@ -40,10 +40,32 @@ use stdClass;
 class charger_form extends topup_form {
     #[\Override()]
     public function definition() {
+        self::add_fields($this->_form, $this->get_form_id(), $this->_customdata);
+
+        $errors = optional_param_array('errors', null, PARAM_RAW);
+
+        if (!empty($errors)) {
+            foreach ($errors as $element => $error) {
+                $this->_form->setElementError($element, $error);
+            }
+        }
+
+        $this->set_display_vertical();
+    }
+
+    /**
+     * Add the fields of the form. The page and the popup have the same ones.
+     *
+     * @param  \MoodleQuickForm $mform
+     * @param  string           $formid     the id attribute of the form element.
+     * @param  mixed            $customdata passed to the hook.
+     * @param  bool             $inpopup    the popup has its own title and submit button.
+     * @return void
+     */
+    public static function add_fields(\MoodleQuickForm $mform, string $formid, $customdata = null, bool $inpopup = false): void {
         global $PAGE;
 
-        $mform = $this->_form;
-        $hook = new \enrol_wallet\hook\before_charger_form_definition($mform, $this->_customdata);
+        $hook = new \enrol_wallet\hook\before_charger_form_definition($mform, $customdata);
         \core\di::get(\core\hook\manager::class)->dispatch($hook);
         // Check the conditional discount.
         $cdenabled = config::instance()->conditionaldiscount_apply;
@@ -52,7 +74,9 @@ class charger_form extends topup_form {
             $i = discount_rules::add_discounts_to_form($mform);
         }
 
-        $mform->addElement('header', 'main', get_string('chargingoptions', 'enrol_wallet'));
+        if (!$inpopup) {
+            $mform->addElement('header', 'main', get_string('chargingoptions', 'enrol_wallet'));
+        }
 
         $operations = [
             'credit'  => get_string('credit', 'enrol_wallet'),
@@ -91,83 +115,88 @@ class charger_form extends topup_form {
             $mform->addElement('html', $html);
         }
 
-        form::add_user_auto_complete_selection($mform, 'userlist', get_string('selectusers', 'enrol_manual'), 'charger-userlist');
+        $userlistid = $inpopup ? null : 'charger-userlist';
+        form::add_user_auto_complete_selection($mform, 'userlist', get_string('selectusers', 'enrol_manual'), $userlistid);
 
         $mform->addElement('text', 'reason', get_string('transactionreason', 'enrol_wallet'));
         $mform->setType('reason', PARAM_TEXT);
         $mform->addHelpButton('reason', 'move_reason', 'enrol_wallet');
 
         $buttons = [];
-        $buttons[] = $mform->createElement('submit', 'submit', get_string('submit'));
+
+        if (!$inpopup) {
+            $buttons[] = $mform->createElement('submit', 'submit', get_string('submit'));
+        }
+
         $buttons[] = $mform->createElement('button', 'displaybalance', get_string('showbalance', 'enrol_wallet'));
         $mform->addGroup($buttons);
-        $PAGE->requires->js_call_amd('enrol_wallet/balance', 'init', ['formid' => $this->get_form_id()]);
+        $PAGE->requires->js_call_amd('enrol_wallet/balance', 'init', ['formid' => $formid]);
 
         $mform->addElement('html', '<div data-purpose="balance-holder"></div>');
 
         if (!empty($i)) {
             // Add some js code to display the actual value to charge the wallet with.
-            $args = ['formid' => $this->get_form_id(), 'formType' => 'charge'];
+            $args = ['formid' => $formid, 'formType' => 'charge'];
             $PAGE->requires->js_call_amd('enrol_wallet/cdiscount', 'init', $args);
         }
-
-        $errors = optional_param_array('errors', null, PARAM_RAW);
-
-        if (!empty($errors)) {
-            foreach ($errors as $element => $error) {
-                $mform->setElementError($element, $error);
-            }
-        }
-
-        $this->set_display_vertical();
     }
 
     #[\Override()]
     public function validation($data, $files) {
-        global $DB;
         $errors = parent::validation($data, $files);
 
-        if (!empty($data['submit'])) {
-            if (empty($data['userlist'])) {
-                $errors['userlist'] = get_string('selectuser', 'enrol_wallet');
-            }
+        return empty($data['submit']) ? $errors : self::check_operation($data) + $errors;
+    }
 
-            $op = $data['op'];
+    /**
+     * Check the data of an operation.
+     *
+     * @param  array    $data
+     * @return string[] the errors by field name.
+     */
+    public static function check_operation(array $data): array {
+        global $DB;
+        $errors = [];
 
-            if (!\in_array($op, ['credit', 'debit', 'balance', 'reset'])) {
-                $errors['op'] = get_string('charger_invalid_operation', 'enrol_wallet');
+        if (empty($data['userlist'])) {
+            $errors['userlist'] = get_string('selectuser', 'enrol_wallet');
+        }
 
-                return $errors;
-            }
+        $op = $data['op'];
 
-            $value = $data['value'] ?? '';
-            $userid = $data['userlist'] ?? 0;
-            $catid = $data['category'] ?? 0;
+        if (!\in_array($op, ['credit', 'debit', 'balance', 'reset'])) {
+            $errors['op'] = get_string('charger_invalid_operation', 'enrol_wallet');
 
-            // No value.
-            if (empty($value) && !\in_array($op, ['balance', 'reset'], true)) {
-                $errors['value'] = get_string('charger_novalue', 'enrol_wallet');
-            }
+            return $errors;
+        }
 
-            // The user reads it with the transaction, and it tells the other managers why.
-            if ($op !== 'balance' && trim($data['reason'] ?? '') === '') {
-                $errors['reason'] = get_string('required');
-            }
+        $value = $data['value'] ?? '';
+        $userid = $data['userlist'] ?? 0;
+        $catid = $data['category'] ?? 0;
 
-            // No user.
-            if (empty($errors['userlist']) && (empty($userid) || !$DB->record_exists('user', ['id' => $userid]))) {
-                $errors['userlist'] = get_string('charger_nouser', 'enrol_wallet');
-            }
+        // No value.
+        if ((float)$value <= 0 && !\in_array($op, ['balance', 'reset'], true)) {
+            $errors['value'] = get_string('charger_novalue', 'enrol_wallet');
+        }
 
-            if (empty($data['neg']) && empty($errors)) {
-                $balance = new balance($userid, $catid);
-                $before = $balance->get_valid_balance();
+        // The user reads it with the transaction, and it tells the other managers why.
+        if ($op !== 'balance' && trim($data['reason'] ?? '') === '') {
+            $errors['reason'] = get_string('required');
+        }
 
-                if ($op === 'debit' && $value > $before) {
-                    // Cannot deduct more than the user's balance.
-                    $a = ['value' => $value, 'before' => $before];
-                    $errors['value'] = get_string('charger_debit_err', 'enrol_wallet', $a);
-                }
+        // No user.
+        if (empty($errors['userlist']) && (empty($userid) || !$DB->record_exists('user', ['id' => $userid]))) {
+            $errors['userlist'] = get_string('charger_nouser', 'enrol_wallet');
+        }
+
+        if (empty($data['neg']) && empty($errors)) {
+            $balance = new balance($userid, $catid);
+            $before = $balance->get_valid_balance();
+
+            if ($op === 'debit' && $value > $before) {
+                // Cannot deduct more than the user's balance.
+                $a = ['value' => $value, 'before' => $before];
+                $errors['value'] = get_string('charger_debit_err', 'enrol_wallet', $a);
             }
         }
 

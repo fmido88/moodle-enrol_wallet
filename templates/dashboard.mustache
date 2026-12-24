@@ -21,39 +21,103 @@
 
     Example context (json):
     {
+        "cancharge": true,
+        "chargeurl": "https://example.com/enrol/wallet/manage/charger.php",
+        "cancoupon": true,
+        "couponurl": "https://example.com/enrol/wallet/manage/coupon.php",
+        "hasalerts": true,
+        "alerts": [{"icon": "fa-clock", "text": "12 coupons expire soon", "url": "https://example.com/enrol/wallet/reports/coupontable.php"}],
         "hascards": true,
         "cards": [
-            {"label": "In all wallets", "value": "1500.00 EGP", "url": "https://example.com/enrol/wallet/reports/balances.php"}
+            {"label": "In all wallets", "value": "1500.00 EGP", "note": "Users with a balance: 12",
+             "url": "https://example.com/enrol/wallet/reports/balances.php"}
         ],
+        "hasactivity": true,
+        "chart": "",
+        "haslatest": false,
+        "latest": [],
+        "transactionsurl": "https://example.com/enrol/wallet/reports/transaction.php",
         "groups": [
-            {"name": "Coupons", "links": [{"label": "Create coupons", "url": "https://example.com/enrol/wallet/manage/coupon.php"}]}
+            {"name": "Coupons", "links": [
+                {"label": "Create coupons", "url": "https://example.com/enrol/wallet/manage/coupon.php", "icon": "fa-ticket"}
+            ]}
         ]
     }
 }}
 <div class="enrol-wallet-dashboard">
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        {{#cancharge}}
+        <a class="btn btn-primary" href="{{chargeurl}}" data-walletform="charge">
+            <i class="fa fa-circle-plus fa-fw" aria-hidden="true"></i> {{#str}}dashboard_charge, enrol_wallet{{/str}}
+        </a>
+        {{/cancharge}}
+        {{#cancoupon}}
+        <a class="btn btn-outline-secondary" href="{{couponurl}}">
+            <i class="fa fa-ticket fa-fw" aria-hidden="true"></i> {{#str}}coupon_generation, enrol_wallet{{/str}}
+        </a>
+        {{/cancoupon}}
+    </div>
+    {{#hasalerts}}
+    <div class="alert alert-warning">
+        <ul class="list-unstyled mb-0">
+            {{#alerts}}
+            <li><i class="fa {{icon}} fa-fw" aria-hidden="true"></i> <a class="alert-link" href="{{url}}">{{text}}</a></li>
+            {{/alerts}}
+        </ul>
+    </div>
+    {{/hasalerts}}
     {{#hascards}}
     <div class="row">
         {{#cards}}
-        <div class="col-6 col-lg-3 mb-3">
+        <div class="col-sm-6 col-xl-3 mb-3">
             <div class="card h-100">
                 <div class="card-body">
-                    <div class="h4 mb-1">{{value}}</div>
                     <a href="{{url}}">{{label}}</a>
+                    <div class="h3 my-1"><bdi dir="ltr">{{value}}</bdi></div>
+                    <div class="small text-muted">{{note}}</div>
                 </div>
             </div>
         </div>
         {{/cards}}
     </div>
     {{/hascards}}
+    {{#hasactivity}}
+    <div class="row">
+        <div class="col-lg-7 mb-3">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h3 class="h5">{{#str}}dashboard_weeks, enrol_wallet{{/str}}</h3>
+                    {{{chart}}}
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-5 mb-3">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h3 class="h5">{{#str}}dashboard_latest, enrol_wallet{{/str}}</h3>
+                    {{> enrol_wallet/latest_transactions }}
+                </div>
+            </div>
+        </div>
+    </div>
+    {{/hasactivity}}
     <div class="row">
         {{#groups}}
-        <div class="col-md-6 col-xl-3 mb-3">
-            <h3 class="h5">{{name}}</h3>
-            <ul class="list-unstyled">
-                {{#links}}
-                <li class="mb-2"><a href="{{url}}">{{label}}</a></li>
-                {{/links}}
-            </ul>
+        <div class="col-md-6 col-xl-4 mb-3">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h3 class="h5">{{name}}</h3>
+                    <ul class="list-unstyled mb-0">
+                        {{#links}}
+                        <li class="d-flex align-items-center gap-2 py-1">
+                            <i class="fa {{icon}} fa-fw text-muted" aria-hidden="true"></i>
+                            <a href="{{url}}" {{#form}}data-walletform="{{form}}"{{/form}}>{{label}}</a>
+                            {{#help}}{{> core/help_icon }}{{/help}}
+                        </li>
+                        {{/links}}
+                    </ul>
+                </div>
+            </div>
         </div>
         {{/groups}}
     </div>

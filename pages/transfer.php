@@ -46,6 +46,9 @@ $PAGE->set_context($context);
 $PAGE->set_title($title);
 $PAGE->set_heading($title);
 $PAGE->set_url($url);
+$PAGE->navbar->ignore_active();
+$PAGE->navbar->add(get_string('mywallet', 'enrol_wallet'), pages::WALLET->url());
+$PAGE->navbar->add($title, $url);
 
 ob_start();
 

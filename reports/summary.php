@@ -22,6 +22,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+use core\output\help_icon;
 use enrol_wallet\form\summary_form;
 use enrol_wallet\local\config;
 use enrol_wallet\local\coupons\types\base as coupon_type;
@@ -30,6 +31,7 @@ use enrol_wallet\local\urls\reports;
 use enrol_wallet\local\utils\timedate;
 use enrol_wallet\local\wallet\balance;
 use enrol_wallet\local\wallet\balance_op;
+use enrol_wallet\output\management_page;
 
 require_once('../../../config.php');
 
@@ -44,18 +46,14 @@ $context = context_system::instance();
 $title = get_string('summary_report', 'enrol_wallet');
 $url = reports::SUMMARY->url();
 
-$PAGE->set_context($context);
-$PAGE->set_pagelayout('admin');
-$PAGE->set_url($url);
-$PAGE->set_title($title);
-$PAGE->set_heading($title);
+$page = management_page::setup(reports::SUMMARY, $title);
 
 require_capability('enrol/wallet:transaction', $context);
 
 $showowed = has_capability('enrol/wallet:viewotherbalance', $context)
     && (int)config::make()->walletsource === balance::MOODLE;
 
-$form = new summary_form($url, null, 'get');
+$form = new summary_form($url, ['table' => $table], 'get');
 $error = null;
 $valid = true;
 
@@ -120,6 +118,11 @@ if ($showowed) {
     ];
 }
 
+// Only the open tab is calculated.
+if (!isset($columns[$table])) {
+    $table = array_key_first($columns);
+}
+
 // The rows of a table with raw numbers. The names of the first column are formatted, ready for html.
 $getrows = function (string $name) use (&$start, &$end): array {
     global $DB;
@@ -181,7 +184,7 @@ $getrows = function (string $name) use (&$start, &$end): array {
     return $rows;
 };
 
-if ($dataformat && $valid && isset($columns[$table])) {
+if ($dataformat && $valid) {
     \core\dataformat::download_data(
         "wallet_summary_$table",
         $dataformat,
@@ -198,7 +201,7 @@ if ($dataformat && $valid && isset($columns[$table])) {
     die;
 }
 
-echo $OUTPUT->header();
+echo $page->header();
 
 $form->display();
 
@@ -207,44 +210,39 @@ if ($error) {
 }
 
 if ($valid) {
-    $headings = [
-        'months'  => get_string('summary_bymonth', 'enrol_wallet'),
-        'sources' => get_string('summary_bysource', 'enrol_wallet'),
-        'courses' => get_string('summary_bycourse', 'enrol_wallet'),
-        'coupons' => get_string('summary_bycoupon', 'enrol_wallet'),
-        'owed'    => get_string('summary_owed', 'enrol_wallet'),
-    ];
-    $notes = [
-        'courses' => get_string('summary_bycourse_desc', 'enrol_wallet'),
-        'coupons' => get_string('summary_bycoupon_desc', 'enrol_wallet'),
-    ];
+    $tabs = [];
 
-    foreach ($columns as $name => $heads) {
-        echo $OUTPUT->heading($headings[$name], 3);
+    foreach (array_keys($columns) as $name) {
+        $tabs[] = [
+            'name'   => get_string("summary_tab_$name", 'enrol_wallet'),
+            'url'    => $url->out(false, ['table' => $name, 'start' => $start, 'end' => $end]),
+            'active' => $name === $table,
+            'help'   => (new help_icon("summary_tab_$name", 'enrol_wallet'))->export_for_template($OUTPUT),
+        ];
+    }
 
-        $rows = $getrows($name);
+    echo $OUTPUT->render_from_template('enrol_wallet/nav_tabs', ['tabs' => $tabs]);
+    echo $OUTPUT->heading(get_string("summary_tab_$table", 'enrol_wallet'), 3);
 
-        if (!$rows) {
-            echo $OUTPUT->notification(get_string('nothingtodisplay'), 'info', false);
-            continue;
-        }
+    $rows = $getrows($table);
+    // The minus stays on the left of the number in right to left languages.
+    $number = fn (float $value): string => html_writer::tag('bdi', format_float($value, 2), ['dir' => 'ltr']);
 
-        if (isset($notes[$name])) {
-            echo html_writer::tag('p', $notes[$name], ['class' => 'text-muted']);
-        }
-
+    if (!$rows) {
+        echo $OUTPUT->notification(get_string('nothingtodisplay'), 'info', false);
+    } else {
         $htmltable = new html_table();
-        $htmltable->head = array_values($heads);
+        $htmltable->head = array_values($columns[$table]);
 
         foreach ($rows as $row) {
             $htmltable->data[] = array_values(array_map(
-                fn ($value) => is_float($value) ? format_float($value, 2) : ($value ?? '-'),
+                fn ($value) => is_float($value) ? $number($value) : ($value ?? '-'),
                 $row
             ));
         }
 
-        if ($name === 'owed' && count($rows) > 1) {
-            $sum = fn (string $key): string => format_float(array_sum(array_column($rows, $key)), 2);
+        if ($table === 'owed' && count($rows) > 1) {
+            $sum = fn (string $key): string => $number(array_sum(array_column($rows, $key)));
             // A user can have a balance in more than one category, so the users are not summed.
             $htmltable->data[] = array_map(
                 fn ($value) => html_writer::tag('strong', $value),
@@ -264,7 +262,7 @@ if ($valid) {
             get_string('summary_download', 'enrol_wallet'),
             $url->out_omit_querystring(),
             'dataformat',
-            ['table' => $name, 'start' => $start, 'end' => $end]
+            ['table' => $table, 'start' => $start, 'end' => $end]
         );
     }
 }

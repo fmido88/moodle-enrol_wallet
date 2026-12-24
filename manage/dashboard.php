@@ -24,22 +24,16 @@
 
 use enrol_wallet\local\urls\manage;
 use enrol_wallet\output\dashboard;
+use enrol_wallet\output\management_page;
 
 require_once('../../../config.php');
 
 require_login(null, false);
 
-$context = context_system::instance();
-$title = get_string('dashboard', 'enrol_wallet');
-
-$PAGE->set_context($context);
-$PAGE->set_pagelayout('admin');
-manage::DASHBOARD->set_page_url_to_me();
-$PAGE->set_title($title);
-$PAGE->set_heading($title);
+$page = management_page::setup(manage::DASHBOARD, get_string('dashboard', 'enrol_wallet'));
 
 dashboard::require_access();
 
-echo $OUTPUT->header();
+echo $page->header();
 echo $OUTPUT->render_from_template('enrol_wallet/dashboard', (new dashboard())->export_for_template($OUTPUT));
 echo $OUTPUT->footer();

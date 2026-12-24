@@ -18,7 +18,9 @@ namespace enrol_wallet\reportbuilder\local\systemreports;
 
 use core\lang_string;
 use core_reportbuilder\local\entities\user;
+use core_reportbuilder\local\report\action;
 use core_reportbuilder\system_report;
+use enrol_wallet\local\urls\manage;
 use enrol_wallet\reportbuilder\local\entities\balance;
 
 /**
@@ -75,6 +77,23 @@ class balances extends system_report {
         !$canviewall || $this->add_filter_from_entity($userentity->get_entity_name() . ':userselect');
         $this->add_filter_from_entity($categoryentity->get_entity_name() . ':name');
         $this->add_filters_from_entity($balanceentity->get_entity_name());
+
+        if ($canviewall && has_capability('enrol/wallet:creditdebit', \core\context\system::instance())) {
+            $actions = [
+                'charge' => [manage::CHARGE, 't/add', 'chargingoptions'],
+                'move'   => [manage::MOVE_BALANCE, 't/move', 'movebalance'],
+            ];
+
+            foreach ($actions as $form => [$page, $icon, $string]) {
+                $this->add_action(new action(
+                    $page->url(['userid' => ':userid']),
+                    new \pix_icon($icon, ''),
+                    ['data-walletform' => $form, 'data-userid' => ':userid'],
+                    false,
+                    new lang_string($string, 'enrol_wallet')
+                ));
+            }
+        }
 
         $this->set_downloadable(true);
     }

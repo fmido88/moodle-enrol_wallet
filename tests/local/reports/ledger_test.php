@@ -274,4 +274,32 @@ final class ledger_test extends \advanced_testcase {
             'nonrefundable' => $nonrefundable,
         ]);
     }
+
+    /**
+     * Each transaction is in its week, the last week ends today, and moved money is not counted.
+     */
+    public function test_weeks(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $user = $this->getDataGenerator()->create_user();
+        $op = new balance_op($user->id);
+        $now = time();
+
+        foreach ([[100, 0], [30, 8], [7, 100]] as [$amount, $days]) {
+            $op->credit($amount);
+            $id = $DB->get_field_sql('SELECT MAX(id) FROM {enrol_wallet_transactions}');
+            $DB->set_field('enrol_wallet_transactions', 'timecreated', $now - $days * DAYSECS, ['id' => $id]);
+        }
+        $op->debit(20);
+        $op->move(0, 0, 10, 'Test', balance_op::MOVE_TO_NONREFUNDABLE);
+
+        $weeks = ledger::get_weeks(12, $now);
+        $this->assertCount(12, $weeks);
+        $this->assertEquals([100, 20], [$weeks[11]['added'], $weeks[11]['taken']]);
+        $this->assertEquals([30, 0], [$weeks[10]['added'], $weeks[10]['taken']]);
+        // The one of 100 days ago is before the first week.
+        $this->assertEquals(130, array_sum(array_column($weeks, 'added')));
+    }
 }

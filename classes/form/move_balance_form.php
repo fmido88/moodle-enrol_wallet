@@ -24,23 +24,30 @@
 
 namespace enrol_wallet\form;
 
+use context;
+use core\context\system;
+use core\output\notification;
+use core_form\dynamic_form;
+use core_user;
 use enrol_wallet\local\config;
+use enrol_wallet\local\urls\manage;
 use enrol_wallet\local\utils\catoptions;
+use enrol_wallet\local\wallet\balance;
 use enrol_wallet\local\wallet\balance_op;
 use html_table;
 use html_writer;
-
-defined('MOODLE_INTERNAL') || die();
-require_once("{$CFG->libdir}/formslib.php");
+use moodle_exception;
+use moodle_url;
 
 /**
- * Move money between the balances of one user.
+ * Move money between the balances of one user, on its page or in a popup.
+ * The user is in the custom data (userid), or a parameter of the popup.
  *
  * @package    enrol_wallet
  * @copyright  2026 Mohammad Farouk <phun.for.physics@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-class move_balance_form extends \moodleform {
+class move_balance_form extends dynamic_form {
     /**
      * The balances of the user, read once.
      * @var array|null
@@ -48,12 +55,28 @@ class move_balance_form extends \moodleform {
     private ?array $buckets = null;
 
     /**
+     * The user whose money is moved.
+     * @return int
+     */
+    private function get_userid(): int {
+        return (int)($this->_customdata['userid'] ?? $this->optional_param('userid', 0, PARAM_INT));
+    }
+
+    /**
+     * Is the form in a popup, which has its own buttons?
+     * @return bool
+     */
+    private function is_popup(): bool {
+        return !isset($this->_customdata['userid']);
+    }
+
+    /**
      * The balances of the user by category id, 0 is the main one.
      * @return array[] each has refundable, nonrefundable and free
      */
     private function get_buckets(): array {
         if ($this->buckets === null) {
-            $details = (new balance_op((int)$this->_customdata['userid']))->get_balance_details();
+            $details = (new balance_op($this->get_userid()))->get_balance_details();
             $this->buckets = [0 => [$details->refundable, $details->nonrefundable, $details->freegift]];
 
             foreach ($details->catbalance as $catid => $cat) {
@@ -98,8 +121,19 @@ class move_balance_form extends \moodleform {
     public function definition() {
         $mform = $this->_form;
 
-        $mform->addElement('hidden', 'userid', $this->_customdata['userid']);
+        $mform->addElement('hidden', 'userid', $this->get_userid());
         $mform->setType('userid', PARAM_INT);
+
+        if ($this->is_popup()) {
+            $user = core_user::get_user($this->get_userid(), '*', MUST_EXIST);
+            $mform->addElement('html', html_writer::tag('h5', s(fullname($user))) . $this->get_balances_table());
+        }
+
+        if (!$this->has_balance()) {
+            $mform->addElement('static', 'nothing', '', get_string('move_nothing', 'enrol_wallet'));
+
+            return;
+        }
 
         $from = [];
         foreach ($this->get_buckets() as $catid => [$refundable, $nonrefundable]) {
@@ -132,12 +166,18 @@ class move_balance_form extends \moodleform {
         $mform->addRule('reason', null, 'required', null, 'client');
         $mform->addHelpButton('reason', 'move_reason', 'enrol_wallet');
 
-        $this->add_action_buttons(true, get_string('move'));
+        if (!$this->is_popup()) {
+            $this->add_action_buttons(true, get_string('move'));
+        }
     }
 
     #[\Override()]
     public function validation($data, $files) {
         $errors = parent::validation($data, $files);
+
+        if (!$this->has_balance()) {
+            return ['nothing' => get_string('move_nothing', 'enrol_wallet')];
+        }
 
         if ((int)$data['from'] === (int)$data['to'] && $data['type'] === balance_op::MOVE_KEEP) {
             $errors['to'] = get_string('move_sameplace', 'enrol_wallet');
@@ -148,7 +188,7 @@ class move_balance_form extends \moodleform {
         }
 
         $amount = unformat_float($data['amount'], true);
-        $movable = (new balance_op((int)$this->_customdata['userid']))->get_movable((int)$data['from'], $data['type']);
+        $movable = (new balance_op($this->get_userid()))->get_movable((int)$data['from'], $data['type']);
 
         if (!is_numeric($amount) || round($amount, balance_op::DECIMALS) <= 0) {
             $errors['amount'] = get_string('charger_novalue', 'enrol_wallet');
@@ -157,5 +197,70 @@ class move_balance_form extends \moodleform {
         }
 
         return $errors;
+    }
+
+    /**
+     * Move the money.
+     *
+     * @param  \stdClass $data the submitted data.
+     * @return string    the message for the manager, with a link to move it back.
+     */
+    public function process(\stdClass $data): string {
+        $user = core_user::get_user($this->get_userid(), '*', MUST_EXIST);
+        $amount = unformat_float($data->amount);
+        (new balance_op($user->id))->move($data->from, $data->to, $amount, $data->reason, $data->type);
+
+        $back = manage::MOVE_BALANCE->url([
+            'userid' => $user->id,
+            'from'   => $data->to,
+            'to'     => $data->from,
+            'amount' => $amount,
+            'type'   => match ($data->type) {
+                balance_op::MOVE_TO_REFUNDABLE    => balance_op::MOVE_TO_NONREFUNDABLE,
+                balance_op::MOVE_TO_NONREFUNDABLE => balance_op::MOVE_TO_REFUNDABLE,
+                default                           => balance_op::MOVE_KEEP,
+            },
+        ]);
+        $message = get_string('move_done', 'enrol_wallet', [
+            'amount' => format_float($amount, 2),
+            'from'   => balance_op::get_bucket_name($data->from),
+            'to'     => balance_op::get_bucket_name($data->to),
+            'user'   => s(fullname($user)),
+        ]);
+
+        return $message . ' ' . html_writer::link($back, get_string('move_back', 'enrol_wallet'));
+    }
+
+    #[\Override()]
+    protected function get_context_for_dynamic_submission(): context {
+        return system::instance();
+    }
+
+    #[\Override()]
+    protected function check_access_for_dynamic_submission(): void {
+        require_capability('enrol/wallet:creditdebit', $this->get_context_for_dynamic_submission());
+
+        if ((int)config::make()->walletsource !== balance::MOODLE) {
+            throw new moodle_exception('move_invalid', 'enrol_wallet');
+        }
+
+        core_user::require_active_user(core_user::get_user($this->get_userid(), '*', MUST_EXIST));
+    }
+
+    #[\Override()]
+    public function set_data_for_dynamic_submission(): void {
+        // Nothing to load, the fields start empty.
+    }
+
+    #[\Override()]
+    protected function get_page_url_for_dynamic_submission(): moodle_url {
+        return manage::MOVE_BALANCE->url(['userid' => $this->get_userid()]);
+    }
+
+    #[\Override()]
+    public function process_dynamic_submission() {
+        \core\notification::add($this->process($this->get_data()), notification::NOTIFY_SUCCESS);
+
+        return ['done' => true];
     }
 }

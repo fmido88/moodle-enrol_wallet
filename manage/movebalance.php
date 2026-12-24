@@ -27,6 +27,7 @@ use enrol_wallet\local\config;
 use enrol_wallet\local\urls\manage;
 use enrol_wallet\local\wallet\balance;
 use enrol_wallet\local\wallet\balance_op;
+use enrol_wallet\output\management_page;
 
 require_once('../../../config.php');
 
@@ -38,11 +39,7 @@ $context = context_system::instance();
 $title = get_string('movebalance', 'enrol_wallet');
 $url = manage::MOVE_BALANCE->url();
 
-$PAGE->set_context($context);
-$PAGE->set_pagelayout('admin');
-$PAGE->set_url($url, $userid ? ['userid' => $userid] : []);
-$PAGE->set_title($title);
-$PAGE->set_heading($title);
+$page = management_page::setup(manage::MOVE_BALANCE, $title, $userid ? ['userid' => $userid] : []);
 
 require_capability('enrol/wallet:creditdebit', $context);
 
@@ -54,7 +51,7 @@ $user = $userid ? core_user::get_user($userid, '*', MUST_EXIST) : null;
 
 if ($user) {
     core_user::require_active_user($user);
-    $form = new move_balance_form($url, ['userid' => $user->id]);
+    $form = new move_balance_form($url->out(false), ['userid' => $user->id]);
     $form->set_data([
         'from'   => optional_param('from', 0, PARAM_INT),
         'to'     => optional_param('to', 0, PARAM_INT),
@@ -67,32 +64,13 @@ if ($user) {
     }
 
     if ($data = $form->get_data()) {
-        $data->amount = unformat_float($data->amount);
-        (new balance_op($user->id))->move($data->from, $data->to, $data->amount, $data->reason, $data->type);
-
-        $back = new moodle_url($url, [
-            'userid' => $user->id,
-            'from'   => $data->to,
-            'to'     => $data->from,
-            'amount' => $data->amount,
-            'type'   => match ($data->type) {
-                balance_op::MOVE_TO_REFUNDABLE    => balance_op::MOVE_TO_NONREFUNDABLE,
-                balance_op::MOVE_TO_NONREFUNDABLE => balance_op::MOVE_TO_REFUNDABLE,
-                default                           => balance_op::MOVE_KEEP,
-            },
-        ]);
-        $message = get_string('move_done', 'enrol_wallet', [
-            'amount' => format_float($data->amount, 2),
-            'from'   => balance_op::get_bucket_name($data->from),
-            'to'     => balance_op::get_bucket_name($data->to),
-            'user'   => fullname($user),
-        ]);
-        $message .= ' ' . html_writer::link($back, get_string('move_back', 'enrol_wallet'));
-        redirect(new moodle_url($url, ['userid' => $user->id]), $message, null, \core\output\notification::NOTIFY_SUCCESS);
+        $message = $form->process($data);
+        $type = \core\output\notification::NOTIFY_SUCCESS;
+        redirect(new moodle_url($url, ['userid' => $user->id]), $message, null, $type);
     }
 }
 
-echo $OUTPUT->header();
+echo $page->header();
 
 if (!$user) {
     echo html_writer::tag('p', get_string('move_selectuser', 'enrol_wallet'));

@@ -16,22 +16,24 @@
 
 namespace enrol_wallet\output;
 
-use context;
-use core\context\course;
 use core\context\system;
-use core\exception\coding_exception;
+use core\output\help_icon;
 use core\output\html_writer;
 use core\output\renderable;
 use core\output\renderer_base;
 use core\output\templatable;
-use core\url;
 use core_reportbuilder\system_report_factory;
+use core_user;
+use enrol_wallet\form\select_user_form;
 use enrol_wallet\local\config;
+use enrol_wallet\local\urls\manage;
+use enrol_wallet\local\urls\pages as pages_urls;
 use enrol_wallet\local\urls\reports;
+use enrol_wallet\local\wallet\balance;
 use enrol_wallet\reportbuilder\local\systemreports\transactions;
 
 /**
- * Prepare wallets home page taps.
+ * The wallet page of the current user: the balance and the open tab. The other tabs are links, so they cost nothing.
  *
  * @package    enrol_wallet
  * @copyright  2025 Mohammad Farouk <phun.for.physics@gmail.com>
@@ -39,265 +41,214 @@ use enrol_wallet\reportbuilder\local\systemreports\transactions;
  */
 class wallet_tabs implements renderable, templatable {
     /**
-     * System context.
-     * @var context
+     * The first tab.
+     * @var string
      */
-    protected context $context;
+    public const DEFAULT_TAB = 'overview';
 
     /**
-     * Course context that the page belongs to.
-     * @var context
-     */
-    protected context $coursecontext;
-
-    /**
-     * The user id, usually the current user.
-     * @var int
-     */
-    protected int $userid;
-
-    /**
-     * The main tabs to be rendered.
-     * @var array
+     * The names of the tabs that the user may open.
+     * @var string[]
      */
     protected array $tabnames;
 
     /**
-     * The admin links.
-     * @var array
+     * The open tab.
+     * @var string
      */
-    protected array $adminlinks = [];
+    protected string $active;
 
     /**
-     * Prepare the wallet taps to be rendered.
-     * @param int      $userid
-     * @param ?context $coursecontext
+     * Prepare the tabs.
+     * @param string $active the tab to open.
+     * @param int    $userid the user to manage in the tab "manage", 0 for none.
      */
-    public function __construct($userid = 0, ?context $coursecontext = null) {
-        global $PAGE, $USER;
-        $this->context = system::instance();
-
-        $this->userid = $userid ? $userid : (int)$USER->id;
-
-        if (!$coursecontext) {
-            if (isset($PAGE->context) && $PAGE->context->level >= course::LEVEL) {
-                $coursecontext = $PAGE->context;
-            } else {
-                $coursecontext = course::instance(SITEID);
-            }
-        }
-
-        $this->coursecontext = $coursecontext;
-
-        $this->load_admin_tabs();
-        $this->get_tab_labels();
+    public function __construct(
+        string $active = self::DEFAULT_TAB,
+        /** @var int the user to manage in the tab "manage", 0 for none. */
+        protected int $userid = 0
+    ) {
+        $this->tabnames = $this->get_tab_names();
+        $this->active = isset($this->tabnames[$active]) ? $active : self::DEFAULT_TAB;
     }
 
     /**
-     * Load available administration links according to capabilities.
-     * @return void
+     * The tabs that the user may open.
+     * @return string[]
      */
-    protected function load_admin_tabs() {
-        $this->adminlinks = static_renderer::get_admins_links($this->coursecontext);
-    }
-
-    /**
-     * Get all tabs labels available.
-     * @return array
-     */
-    protected function get_tab_labels() {
-        if (isset($this->tabnames)) {
-            return $this->tabnames;
-        }
-
-        $this->tabnames = [
-            'balance'      => get_string('balance', 'enrol_wallet'),
-            'topup'        => get_string('topup', 'enrol_wallet'),
-            'charge'       => get_string('charge', 'enrol_wallet'),
-            'referral'     => get_string('referral', 'enrol_wallet'),
-            'transactions' => get_string('transactions', 'enrol_wallet'),
-            'transfer'     => get_string('transfer', 'enrol_wallet'),
+    protected function get_tab_names(): array {
+        $names = [
+            'overview'     => get_string('wallettab_overview', 'enrol_wallet'),
+            'transactions' => get_string('wallettab_transactions', 'enrol_wallet'),
             'offers'       => get_string('offers', 'enrol_wallet'),
-            'admin'        => get_string('administration'),
         ];
 
-        if (!has_capability('enrol/wallet:creditdebit', $this->context)) {
-            unset($this->tabnames['charge']);
-        }
-
-        if (empty($this->adminlinks)) {
-            unset($this->tabnames['admin']);
-        }
-
-        return $this->tabnames;
-    }
-
-    /**
-     * Get wallet balance template data.
-     * @param  renderer_base   $output
-     * @return array|\stdClass
-     */
-    public function export_balance(renderer_base $output) {
-        $wallet = new wallet_balance($this->userid);
-
-        return $wallet->export_for_template($output);
-    }
-
-    /**
-     * Get admin links data.
-     * @param  renderer_base $output
-     * @return array
-     */
-    public function export_admin($output = null) {
-        return $this->adminlinks;
-    }
-
-    /**
-     * Get topup options template data.
-     * @param  renderer_base                                                                                      $output
-     * @return array{display: bool, haswarn: bool, items: array, policy: mixed, topup: bool}|array{display: bool}
-     */
-    public function export_topup(renderer_base $output) {
-        $topup = new topup_options();
-
-        $context = $topup->export_for_template($output);
-
-        if (!$context['display']) {
-            return [];
-        }
-
-        return $context;
-    }
-
-    /**
-     * Render charger form.
-     * @param  null|renderer_base $ignore
-     * @return string
-     */
-    public function render_charge($ignore = null) {
-        return static_renderer::charger_form();
-    }
-
-    /**
-     * Render transaction table part.
-     * @param  renderer_base $output
-     * @return string
-     */
-    public function render_transactions(renderer_base $output) {
-
-        $transactionurl = reports::TRANSACTIONS->url();
-        $class = ['class' => 'btn btn-primary'];
-
-        $out = html_writer::link($transactionurl, get_string('transactions_details', 'enrol_wallet'), $class);
-
-        $report = system_report_factory::create(transactions::class, $this->context);
-        $report->set_condition_values([
-            'user:userselect_operator' => \core_reportbuilder\local\filters\user::USER_CURRENT,
-        ]);
-
-        $out .= $report->output();
-
-        return $out;
-    }
-
-    /**
-     * Render referral page content.
-     * @param  null|renderer_base $ignore
-     * @return bool|string
-     */
-    public function render_referral($ignore = null) {
         if ((bool)config::make()->referral_enabled) {
-            ob_start();
-            pages::process_referral_page();
-
-            return ob_get_clean();
+            $names['referral'] = get_string('referral', 'enrol_wallet');
         }
 
-        return '';
+        if (dashboard::can_access()) {
+            $names['manage'] = get_string('wallettab_manage', 'enrol_wallet');
+        }
+
+        return $names;
     }
 
     /**
-     * Render transfer balance to other form.
-     * @param  renderer_base $output
-     * @return bool|string
+     * The open tab.
+     * @return string
      */
-    public function render_transfer(renderer_base $output) {
-        if ($output->get_page()->has_set_url()) {
-            $url = clone $output->get_page()->url;
-        } else {
-            $url = new url(qualified_me());
-        }
-        $url->set_anchor('linktransfer');
+    public function get_active(): string {
+        return $this->active;
+    }
 
+    /**
+     * The new places of the tabs that were anchors of this page.
+     * @return string[] the urls by anchor.
+     */
+    protected function get_old_tabs(): array {
+        $tab = fn (string $name): string => pages_urls::WALLET->out(['tab' => $name]);
+
+        return [
+            'linkcharge'       => $tab('manage'),
+            'linkadmin'        => $tab('manage'),
+            'linkreferral'     => $tab('referral'),
+            'linktransactions' => $tab('transactions'),
+            'linkoffers'       => $tab('offers'),
+            'linktransfer'     => pages_urls::TRANSFER->out(),
+        ];
+    }
+
+    /**
+     * The options to top up and the last transactions.
+     * @param  renderer_base $output
+     * @return string
+     */
+    protected function render_overview(renderer_base $output): string {
+        global $USER;
+
+        $topup = (new topup_options())->export_for_template($output);
+        $latest = dashboard::get_latest_transactions((int)$USER->id);
+
+        return $output->render_from_template('enrol_wallet/wallet_overview', [
+            'topupoptions'    => $topup['display'] ? $topup : false,
+            'haslatest'       => !empty($latest),
+            'latest'          => $latest,
+            'transactionsurl' => pages_urls::WALLET->out(['tab' => 'transactions']),
+        ]);
+    }
+
+    /**
+     * The transactions of the current user only, also for a manager who can see all of them.
+     * @param  renderer_base $output
+     * @return string
+     */
+    protected function render_transactions(renderer_base $output): string {
+        $report = system_report_factory::create(transactions::class, system::instance(), '', '', 0, ['own' => 1]);
+        $link = html_writer::link(
+            reports::TRANSACTIONS->url(),
+            get_string('transactions_details', 'enrol_wallet'),
+            ['class' => 'btn btn-outline-secondary mb-3']
+        );
+
+        return $link . $report->output();
+    }
+
+    /**
+     * The offers.
+     * @param  renderer_base $output
+     * @return string
+     */
+    protected function render_offers(renderer_base $output): string {
+        return pages::get_offers_content()
+            ?: $output->notification(get_string('nothingtodisplay'), 'info', false);
+    }
+
+    /**
+     * The code of the user and the past referrals.
+     * @param  renderer_base $output
+     * @return string
+     */
+    protected function render_referral(renderer_base $output): string {
         ob_start();
-        pages::process_transfer_page($url);
+        pages::process_referral_page();
 
         return ob_get_clean();
     }
 
     /**
-     * Render the offers content.
-     * @param  null|renderer_base $ignore
+     * For the managers: the wallet of one user, and the way to all other tools.
+     * @param  renderer_base $output
      * @return string
      */
-    public function render_offers($ignore = null) {
-        return pages::get_offers_content();
+    protected function render_manage(renderer_base $output): string {
+        $context = system::instance();
+        $cancharge = has_capability('enrol/wallet:creditdebit', $context);
+        $cantransactions = has_capability('enrol/wallet:transaction', $context);
+        $canfind = $cancharge || $cantransactions || has_capability('enrol/wallet:viewotherbalance', $context);
+        $ismoodle = (int)config::make()->walletsource === balance::MOODLE;
+        $data = [
+            'dashboardurl' => manage::DASHBOARD->out(),
+            'cancharge'    => $cancharge,
+            'chargeurl'    => manage::CHARGE->out(),
+            'finder'       => '',
+            'user'         => false,
+        ];
+
+        if ($canfind) {
+            $url = pages_urls::WALLET->url(['tab' => 'manage']);
+            $form = new select_user_form($url, null, 'get');
+            $form->set_data(['userid' => $this->userid ?: null]);
+            $data['finder'] = $form->render();
+        }
+
+        $user = $canfind && $this->userid ? core_user::get_user($this->userid) : null;
+
+        if ($user && !$user->deleted && !isguestuser($user)) {
+            $params = ['userid' => $user->id];
+            $data['user'] = [
+                'id'              => $user->id,
+                'fullname'        => fullname($user),
+                'balance'         => $cancharge || has_capability('enrol/wallet:viewotherbalance', $context)
+                    ? helper::get_wallet_renderer()->render(new wallet_balance($user->id)) : '',
+                'chargeurl'       => $cancharge ? manage::CHARGE->out($params) : '',
+                'moveurl'         => $cancharge && $ismoodle ? manage::MOVE_BALANCE->out($params) : '',
+                'correcturl'      => $cancharge && $cantransactions && $ismoodle ? manage::CORRECT->out($params) : '',
+                'transactionsurl' => $cantransactions ? reports::TRANSACTIONS->out($params) : '',
+            ];
+        }
+
+        return $output->render_from_template('enrol_wallet/wallet_manage', $data);
     }
 
-    /**
-     * Export data for render.
-     * @param  renderer_base       $output
-     * @throws coding_exception
-     * @return array{pages: array}
-     */
-    public function export_for_template(renderer_base $output) {
-        $pages = [];
+    #[\Override()]
+    public function export_for_template(renderer_base $output): array {
+        global $USER;
 
-        $active = 'balance';
+        $config = config::make();
+        $tabs = [];
 
-        if ($output->get_page()->has_set_url()) {
-            $url = $output->get_page()->url;
-            $anchor = $url->get_encoded_anchor();
-
-            if (!empty($anchor)) {
-                $active = ltrim($anchor, '#link');
-            }
-
-            // Fallback.
-            if (!\array_key_exists($active, $this->tabnames)) {
-                $active = 'balance';
-            }
-        }
-
-        foreach ($this->tabnames as $key => $label) {
-            $page = [
-                'key'      => $key,
-                'name'     => $label,
-                'isactive' => $key === $active,
+        foreach ($this->tabnames as $name => $label) {
+            $tabs[] = [
+                'name'   => $label,
+                'url'    => pages_urls::WALLET->out($name === self::DEFAULT_TAB ? [] : ['tab' => $name]),
+                'active' => $name === $this->active,
+                // The other tabs say what they are.
+                'help'   => $name === 'manage'
+                    ? (new help_icon('wallettab_manage', 'enrol_wallet'))->export_for_template($output) : null,
             ];
-            $exportmethod = "export_{$key}";
-            $rendermethod = "render_{$key}";
-
-            if (method_exists($this, $exportmethod)) {
-                $page["is{$key}"] = true;
-                $page['context'] = $this->$exportmethod($output);
-
-                if (empty($page['context'])) {
-                    continue;
-                }
-            } else if (method_exists($this, $rendermethod)) {
-                $page['prerendered'] = true;
-                $page['content'] = $this->$rendermethod($output);
-
-                if (empty($page['content'])) {
-                    continue;
-                }
-            } else {
-                throw new coding_exception("neither the method $rendermethod nor $exportmethod is existed.");
-            }
-            $pages[] = $page;
         }
 
-        return ['pages' => $pages];
+        $render = "render_{$this->active}";
+
+        return [
+            'balance'     => (new wallet_balance($USER->id))->export_for_template($output),
+            'topupurl'    => pages_urls::WALLET->out() . '#linktopup',
+            'transferurl' => $config->transfer_enabled ? pages_urls::TRANSFER->out() : '',
+            'tabs'        => $tabs,
+            'active'      => $this->active,
+            'content'     => $this->$render($output),
+            'oldtabs'     => json_encode($this->get_old_tabs()),
+        ];
     }
 }

@@ -25,8 +25,10 @@
 
 namespace enrol_wallet\output;
 
+use enrol_wallet\local\config;
 use enrol_wallet\local\urls\pages;
 use enrol_wallet\local\utils\testing;
+use enrol_wallet\local\wallet\balance_op;
 
 // Todo: we must make sure that each renderable object
 // is actually renderable.
@@ -63,24 +65,38 @@ final class output_classes_test extends \advanced_testcase {
         $this->resetAfterTest();
 
         $this->setAdminUser();
-
-        $tabs = new wallet_tabs();
-
-        // Check that the class was instantiated.
-        $this->assertInstanceOf(wallet_tabs::class, $tabs);
-
-        // Test export_for_template method.
+        config::make()->referral_enabled = 1;
         $renderer = helper::get_wallet_renderer();
-
-        // Avoid notice.
+        $user = $this->getDataGenerator()->create_user();
+        (new balance_op($user->id))->credit(20);
         pages::WALLET->set_page_url_to_me();
 
-        $data = $tabs->export_for_template($renderer);
-        $this->assertIsArray($data);
+        // Only the open tab has content, and an unknown one is the first.
+        foreach (['overview', 'transactions', 'offers', 'referral', 'manage', 'other'] as $name) {
+            $tabs = new wallet_tabs($name, $user->id);
+            $data = $tabs->export_for_template($renderer);
+            $this->assertSame($name === 'other' ? 'overview' : $name, $tabs->get_active());
+            $this->assertCount(5, $data['tabs']);
+            $this->assertCount(1, array_filter(array_column($data['tabs'], 'active')));
+            $this->assertNotEmpty($data['content']);
+            $this->assertStringContainsString($data['content'], $renderer->render_from_template('enrol_wallet/wallet_tabs', $data));
 
-        // Todo: check that all tabs appear to admin
-        // and only allowed apps appear to regular user.
-        // Assert some of exported data.
+            if ($name === 'manage') {
+                $this->assertStringContainsString(fullname($user), $data['content']);
+                $this->assertStringContainsString('data-userid="' . $user->id . '"', $data['content']);
+            }
+
+            if ($name === 'transactions') {
+                // Not the transactions of the others.
+                $this->assertStringNotContainsString(fullname($user), $data['content']);
+            }
+        }
+
+        // A student can't open the tab of the managers, not even by its url.
+        $this->setUser($user);
+        $tabs = new wallet_tabs('manage', $user->id);
+        $this->assertSame('overview', $tabs->get_active());
+        $this->assertCount(4, $tabs->export_for_template($renderer)['tabs']);
     }
 
     /**

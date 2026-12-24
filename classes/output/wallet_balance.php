@@ -162,7 +162,6 @@ class wallet_balance implements renderable, templatable {
             $walleturl = pages::WALLET->url();
 
             if (!$walleturl->compare($currenturl, URL_MATCH_BASE)) {
-                $walleturl->set_anchor('linkbalance');
                 $tempctx->walleturl = $walleturl->out(false);
             }
 

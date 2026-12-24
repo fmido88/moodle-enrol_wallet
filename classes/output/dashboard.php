@@ -16,17 +16,22 @@
 
 namespace enrol_wallet\output;
 
+use core\chart_bar;
+use core\chart_series;
 use core\context\system;
+use core\output\help_icon;
 use core\output\renderable;
 use core\output\renderer_base;
 use core\output\templatable;
 use core\url;
 use enrol_wallet\local\config;
+use enrol_wallet\local\reports\ledger;
 use enrol_wallet\local\urls\manage;
 use enrol_wallet\local\urls\reports;
 use enrol_wallet\local\utils\timedate;
 use enrol_wallet\local\wallet\balance;
 use enrol_wallet\local\wallet\balance_op;
+use stdClass;
 
 /**
  * The wallet dashboard of the managers.
@@ -41,6 +46,18 @@ class dashboard implements renderable, templatable {
      * @var int
      */
     public const DAYS = 30;
+
+    /**
+     * The weeks in the chart.
+     * @var int
+     */
+    public const WEEKS = 12;
+
+    /**
+     * A coupon that expires in these days is in the alerts.
+     * @var int
+     */
+    public const EXPIRING_DAYS = 7;
 
     /**
      * The capabilities that open the dashboard. Each part of it checks its own one.
@@ -105,16 +122,28 @@ class dashboard implements renderable, templatable {
     /**
      * The credits and debits of the last days. Money moved inside a wallet is neither.
      *
+     * @param  int   $before 1 for the same number of days before these, and so on.
      * @return array
      */
-    public static function get_activity_figures(): array {
+    public static function get_activity_figures(int $before = 0): array {
         global $DB;
 
-        $sql = "SELECT type, SUM(amount) AS amount, COUNT(id) AS number
-                  FROM {enrol_wallet_transactions}
-                 WHERE timecreated >= :since AND (opby IS NULL OR opby <> :move)
-              GROUP BY type";
-        $records = $DB->get_records_sql($sql, ['since' => timedate::time() - self::DAYS * DAYSECS, 'move' => balance_op::MOVE]);
+        $until = timedate::time() - $before * self::DAYS * DAYSECS;
+        $params = ['since' => $until - self::DAYS * DAYSECS, 'move' => balance_op::MOVE];
+        $where = 'timecreated >= :since AND (opby IS NULL OR opby <> :move)';
+
+        if ($before) {
+            $where .= ' AND timecreated < :until';
+            $params['until'] = $until;
+        }
+
+        $records = $DB->get_records_sql(
+            "SELECT type, SUM(amount) AS amount, COUNT(id) AS number
+               FROM {enrol_wallet_transactions}
+              WHERE $where
+           GROUP BY type",
+            $params
+        );
 
         return [
             'credit' => (float)($records['credit']->amount ?? 0),
@@ -124,106 +153,270 @@ class dashboard implements renderable, templatable {
     }
 
     /**
-     * The number of coupons used in the last days.
+     * The number of coupons that can still be used and expire in the next days.
      * @return int
      */
-    public static function get_coupon_uses(): int {
+    public static function get_expiring_coupons(): int {
         global $DB;
 
-        $since = timedate::time() - self::DAYS * DAYSECS;
+        $now = timedate::time();
 
-        return $DB->count_records_select('enrol_wallet_coupons_usage', 'timeused >= ?', [$since]);
+        return $DB->count_records_select(
+            'enrol_wallet_coupons',
+            'validto > :now AND validto <= :soon AND (maxusage = 0 OR usetimes < maxusage)',
+            ['now' => $now, 'soon' => $now + self::EXPIRING_DAYS * DAYSECS]
+        );
     }
 
     /**
-     * The cards with the figures that the current user may see.
+     * The last transactions. Money moved inside a wallet is left out.
      *
-     * @return array
+     * @param  int     $userid 0 for all users, with their names.
+     * @param  int     $limit
+     * @return array[] for a template.
      */
-    protected function get_cards(): array {
+    public static function get_latest_transactions(int $userid = 0, int $limit = 6): array {
+        global $DB;
+
+        $names = \core_user\fields::for_name()->get_sql('u')->selects;
+        $params = ['move' => balance_op::MOVE] + ($userid ? ['userid' => $userid] : []);
+        $records = $DB->get_records_sql(
+            "SELECT t.id, t.userid, t.type, t.amount, t.descripe, t.timecreated $names
+               FROM {enrol_wallet_transactions} t
+               JOIN {user} u ON u.id = t.userid
+              WHERE (t.opby IS NULL OR t.opby <> :move)" . ($userid ? ' AND t.userid = :userid' : '') . "
+           ORDER BY t.id DESC",
+            $params,
+            0,
+            $limit
+        );
+
+        return array_values(array_map(fn (stdClass $record): array => [
+            'user'        => $userid ? '' : fullname($record),
+            'userurl'     => $userid ? '' : reports::TRANSACTIONS->out(['userid' => $record->userid]),
+            'description' => shorten_text(strip_tags(format_string($record->descripe ?? '')), 90),
+            'time'        => userdate($record->timecreated, get_string('strftimedatetimeshort', 'langconfig')),
+            'amount'      => helper::money($record->type === 'debit' ? -$record->amount : (float)$record->amount, true),
+            'iscredit'    => $record->type !== 'debit',
+        ], $records));
+    }
+
+    /**
+     * What needs the attention of the current user. Nothing in most of the days.
+     *
+     * @param  array|null $figures from get_balance_figures(), if the user may see them.
+     * @return array[]
+     */
+    protected function get_alerts(?array $figures): array {
         $context = system::instance();
-        $cards = [];
-        $money = fn (float $amount): string => trim(format_float($amount, 2) . ' ' . config::make()->currency);
-        $add = function (string $name, string $value, ?url $url) use (&$cards): void {
-            $cards[] = [
-                'label' => get_string("dashboard_$name", 'enrol_wallet', self::DAYS),
-                'value' => $value,
-                'url'   => $url?->out(false),
+        $ismoodle = (int)config::make()->walletsource === balance::MOODLE;
+        $alerts = [];
+
+        if ($figures && has_capability('enrol/wallet:transaction', $context)) {
+            $count = (int)get_config('enrol_wallet', 'mismatches');
+
+            if ($count) {
+                $time = (int)get_config('enrol_wallet', 'mismatchestime');
+                $alerts[] = [
+                    'icon' => 'fa-triangle-exclamation',
+                    'text' => get_string('dashboard_alert_mismatches', 'enrol_wallet', [
+                        'count' => $count,
+                        'time'  => userdate($time, get_string('strftimedatetimeshort', 'langconfig')),
+                    ]),
+                    'url'  => reports::RECONCILIATION->out(),
+                ];
+            }
+        }
+
+        if ($figures && $figures['debt'] > 0) {
+            $alerts[] = [
+                'icon' => 'fa-arrow-trend-down',
+                'text' => get_string('dashboard_alert_debt', 'enrol_wallet', helper::money($figures['debt'])),
+                'url'  => reports::BALANCES->out(),
             ];
-        };
-
-        if (has_capability('enrol/wallet:viewotherbalance', $context) && $figures = self::get_balance_figures()) {
-            $url = reports::BALANCES->url();
-            $add('total', $money($figures['total']), $url);
-            $add('refundable', $money($figures['refundable']), $url);
-            $add('debt', $money($figures['debt']), $url);
-            $add('users', (string)$figures['users'], $url);
         }
 
-        if (has_capability('enrol/wallet:transaction', $context)) {
-            $figures = self::get_activity_figures();
-            $url = reports::TRANSACTIONS->url();
-            $add('credits', $money($figures['credit']), $url);
-            $add('debits', $money($figures['debit']), $url);
-            $add('number', (string)$figures['number'], $url);
+        if ($ismoodle && has_capability('enrol/wallet:viewcoupon', $context) && $count = self::get_expiring_coupons()) {
+            $alerts[] = [
+                'icon' => 'fa-clock',
+                'text' => get_string('dashboard_alert_coupons', 'enrol_wallet', ['count' => $count, 'days' => self::EXPIRING_DAYS]),
+                'url'  => reports::COUPONS->out(),
+            ];
         }
 
-        if (has_capability('enrol/wallet:viewcoupon', $context)) {
-            $add('couponuses', (string)self::get_coupon_uses(), reports::COUPONS_USAGE->url());
+        return $alerts;
+    }
+
+    /**
+     * The cards with the main figures that the current user may see.
+     *
+     * @param  array|null $figures from get_balance_figures(), if the user may see them.
+     * @return array[]
+     */
+    protected function get_cards(?array $figures): array {
+        $cards = [];
+
+        if ($figures) {
+            $url = reports::BALANCES->out();
+            $part = $figures['total'] > 0 ? round(100 * $figures['refundable'] / $figures['total']) : 0;
+            $cards[] = [
+                'label' => get_string('dashboard_total', 'enrol_wallet'),
+                'value' => helper::money($figures['total']),
+                'note'  => get_string('dashboard_users', 'enrol_wallet') . ': ' . $figures['users'],
+                'url'   => $url,
+            ];
+            $cards[] = [
+                'label' => get_string('dashboard_refundable', 'enrol_wallet'),
+                'value' => helper::money($figures['refundable']),
+                'note'  => get_string('dashboard_part', 'enrol_wallet', $part),
+                'url'   => $url,
+            ];
+        }
+
+        if (has_capability('enrol/wallet:transaction', system::instance())) {
+            $now = self::get_activity_figures();
+            $before = self::get_activity_figures(1);
+
+            foreach (['credits' => 'credit', 'debits' => 'debit'] as $name => $type) {
+                // Nothing to compare with when there was no money before.
+                $change = $before[$type] > 0 ? round(100 * ($now[$type] - $before[$type]) / $before[$type]) : null;
+                $cards[] = [
+                    'label' => get_string("dashboard_$name", 'enrol_wallet', self::DAYS),
+                    'value' => helper::money($now[$type]),
+                    'note'  => $change === null ? '' : get_string('dashboard_change', 'enrol_wallet', [
+                        'change' => ($change > 0 ? '+' : '') . $change . '%',
+                        'days'   => self::DAYS,
+                    ]),
+                    'url'   => reports::TRANSACTIONS->out(),
+                ];
+            }
         }
 
         return $cards;
     }
 
     /**
-     * The links of the management pages in groups. A group without any link for this user is left out.
-     *
-     * @return array
+     * The chart of the money added and taken by week.
+     * @return chart_bar
      */
-    public static function get_groups(): array {
+    protected function get_chart(): chart_bar {
+        global $CFG;
+
+        $weeks = ledger::get_weeks(self::WEEKS, timedate::time());
+        $added = new chart_series(get_string('summary_added', 'enrol_wallet'), array_column($weeks, 'added'));
+        $taken = new chart_series(get_string('summary_taken', 'enrol_wallet'), array_column($weeks, 'taken'));
+
+        if (empty($CFG->chart_colorset)) {
+            // Easy to tell apart, also for colour blind users.
+            $added->set_color('#257de0');
+            $taken->set_color('#f47230');
+        }
+
+        $chart = new chart_bar();
+        $chart->add_series($added);
+        $chart->add_series($taken);
+        // At noon: with old timezone data on the server, midnight can be shown as the day before.
+        $chart->set_labels(array_map(
+            fn ($week) => userdate($week['time'] + 12 * HOURSECS, get_string('strftimedateshort', 'langconfig')),
+            $weeks
+        ));
+
+        return $chart;
+    }
+
+    /**
+     * All management pages in groups: the string of the name (with _help), the page, is it allowed, the icon
+     * and the form of enrol_wallet/popups if it has one that needs nothing else.
+     *
+     * @return array[]
+     */
+    protected static function get_tools(): array {
         $context = system::instance();
         $ismoodle = (int)config::make()->walletsource === balance::MOODLE;
         $can = fn (string ...$names): bool => has_all_capabilities(array_map(fn ($n) => "enrol/wallet:$n", $names), $context);
 
-        $groups = [
+        return [
             'balances' => [
-                ['chargingoptions', manage::CHARGE, $can('creditdebit')],
-                ['movebalance', manage::MOVE_BALANCE, $ismoodle && $can('creditdebit')],
-                ['correct', manage::CORRECT, $ismoodle && $can('creditdebit', 'transaction')],
-                ['bulkbalance', manage::BULK_BALANCE, $ismoodle && $can('creditdebit')],
-                ['balances', reports::BALANCES, $can('viewotherbalance')],
-                ['transactions', reports::TRANSACTIONS, $can('transaction')],
-                ['summary_report', reports::SUMMARY, $can('transaction')],
-                ['reconciliation_report', reports::RECONCILIATION, $ismoodle && $can('viewotherbalance', 'transaction')],
+                ['chargingoptions', manage::CHARGE, $can('creditdebit'), 'fa-circle-plus', 'charge'],
+                ['movebalance', manage::MOVE_BALANCE, $ismoodle && $can('creditdebit'), 'fa-right-left'],
+                ['correct', manage::CORRECT, $ismoodle && $can('creditdebit', 'transaction'), 'fa-rotate-left'],
+                ['bulkbalance', manage::BULK_BALANCE, $ismoodle && $can('creditdebit'), 'fa-users'],
+            ],
+            'reports' => [
+                ['balances', reports::BALANCES, $can('viewotherbalance'), 'fa-wallet'],
+                ['transactions', reports::TRANSACTIONS, $can('transaction'), 'fa-list'],
+                ['summary_report', reports::SUMMARY, $can('transaction'), 'fa-chart-column'],
+                ['reconciliation_report', reports::RECONCILIATION, $ismoodle && $can('viewotherbalance', 'transaction'),
+                    'fa-scale-balanced'],
             ],
             'coupons' => [
-                ['coupon_generation', manage::GENERATE_COUPON, $ismoodle && $can('createcoupon')],
-                ['upload_coupons', manage::UPLOAD_COUPONS, $ismoodle && $can('createcoupon', 'editcoupon')],
-                ['coupon_table', reports::COUPONS, $ismoodle && $can('viewcoupon')],
-                ['coupon_usage', reports::COUPONS_USAGE, $ismoodle && $can('viewcoupon')],
+                ['coupon_generation', manage::GENERATE_COUPON, $ismoodle && $can('createcoupon'), 'fa-ticket'],
+                ['upload_coupons', manage::UPLOAD_COUPONS, $ismoodle && $can('createcoupon', 'editcoupon'), 'fa-upload'],
+                ['coupon_table', reports::COUPONS, $ismoodle && $can('viewcoupon'), 'fa-table'],
+                ['coupon_usage', reports::COUPONS_USAGE, $ismoodle && $can('viewcoupon'), 'fa-clock-rotate-left'],
             ],
             'enrolments' => [
-                ['bulkeditor', manage::BULKENROLMENTS, $can('bulkedit')],
-                ['walletbulk', manage::BULKINSTANCES, $can('bulkedit')],
+                ['bulkeditor', manage::BULKENROLMENTS, $can('bulkedit'), 'fa-user-pen'],
+                ['walletbulk', manage::BULKINSTANCES, $can('bulkedit'), 'fa-graduation-cap'],
             ],
             'settings' => [
-                ['conditionaldiscount_link_desc', manage::CONDITIONAL_DISCOUNT, $can('config', 'manage')],
+                ['conditionaldiscount_link_desc', manage::CONDITIONAL_DISCOUNT, $can('config', 'manage'), 'fa-percent'],
             ],
         ];
+    }
+
+    /**
+     * The name of a page.
+     *
+     * @param  manage|reports $page
+     * @return string
+     */
+    public static function get_tool_name(manage|reports $page): string {
+        foreach (self::get_tools() as $tools) {
+            foreach ($tools as $tool) {
+                if ($tool[1] === $page) {
+                    return get_string($tool[0], 'enrol_wallet');
+                }
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * The links of the management pages in groups. A group without any link for this user is left out.
+     *
+     * @return array[]
+     */
+    public static function get_groups(): array {
         $result = [];
 
-        foreach ($groups as $name => $entries) {
+        foreach (self::get_tools() as $name => $tools) {
             $links = [];
 
-            foreach ($entries as [$string, $page, $allowed]) {
+            foreach ($tools as $tool) {
+                [$string, $page, $allowed, $icon] = $tool;
+
                 if ($allowed) {
-                    $links[] = ['label' => get_string($string, 'enrol_wallet'), 'url' => $page->out()];
+                    $links[] = [
+                        'key'   => $string,
+                        'label' => get_string($string, 'enrol_wallet'),
+                        'url'   => $page->out(),
+                        'icon'  => $icon,
+                        'form'  => $tool[4] ?? null,
+                    ];
                 }
             }
 
-            if ($name === 'settings' && has_capability('moodle/site:config', $context)) {
+            if ($name === 'settings' && has_capability('moodle/site:config', system::instance())) {
                 $url = new url('/admin/settings.php', ['section' => 'enrolsettingswallet']);
-                array_unshift($links, ['label' => get_string('pluginconfig', 'enrol_wallet'), 'url' => $url->out(false)]);
+                array_unshift($links, [
+                    'key'   => 'pluginconfig',
+                    'label' => get_string('pluginconfig', 'enrol_wallet'),
+                    'url'   => $url->out(false),
+                    'icon'  => 'fa-gear',
+                    'form'  => null,
+                ]);
             }
 
             if ($links) {
@@ -241,12 +434,38 @@ class dashboard implements renderable, templatable {
      * @return array
      */
     public function export_for_template(renderer_base $output): array {
-        $cards = $this->get_cards();
+        $context = system::instance();
+        $figures = has_capability('enrol/wallet:viewotherbalance', $context) ? self::get_balance_figures() : null;
+        $cantransactions = has_capability('enrol/wallet:transaction', $context);
+        $ismoodle = (int)config::make()->walletsource === balance::MOODLE;
+        $cards = $this->get_cards($figures);
+        $alerts = $this->get_alerts($figures);
+        $groups = self::get_groups();
+
+        foreach ($groups as &$group) {
+            foreach ($group['links'] as &$link) {
+                $link['help'] = (new help_icon($link['key'], 'enrol_wallet'))->export_for_template($output);
+            }
+        }
+        unset($group, $link);
+
+        $latest = $cantransactions ? self::get_latest_transactions() : [];
 
         return [
-            'hascards' => !empty($cards),
-            'cards'    => $cards,
-            'groups'   => self::get_groups(),
+            'cancharge'       => has_capability('enrol/wallet:creditdebit', $context),
+            'chargeurl'       => manage::CHARGE->out(),
+            'cancoupon'       => $ismoodle && has_capability('enrol/wallet:createcoupon', $context),
+            'couponurl'       => manage::GENERATE_COUPON->out(),
+            'hasalerts'       => !empty($alerts),
+            'alerts'          => $alerts,
+            'hascards'        => !empty($cards),
+            'cards'           => $cards,
+            'hasactivity'     => $cantransactions,
+            'chart'           => $cantransactions ? $output->render($this->get_chart()) : '',
+            'haslatest'       => !empty($latest),
+            'latest'          => $latest,
+            'transactionsurl' => reports::TRANSACTIONS->out(),
+            'groups'          => $groups,
         ];
     }
 }

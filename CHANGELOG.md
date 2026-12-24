@@ -1,10 +1,14 @@
 # Wallet Enrollment for Moodle #
 ==========
 ## V 6.4.0 ##
-- New page "Wallet summary" for managers: the opening and closing balance, the money added and taken and the number of transactions by month, the same by source, what was paid and refunded in each course, the used coupons by type, and what the site owes now by category. Each table can be downloaded.
+- New page "Wallet summary" for managers: the opening and closing balance, the money added and taken and the number of transactions by month, the same by source, what was paid and refunded in each course, the used coupons by type, and what the site owes now by category. Each table is in a tab and can be downloaded.
 - The transactions report has a new "Source" column and filter for managers.
 - New page "Balance check" for managers: the users whose transactions do not give their stored balance. It changes nothing.
-- New wallet dashboard: the total of all wallets, the refundable part, debts, users with a balance, the activity of the last 30 days, and the links of all management pages in groups. It replaces the list "Extra by wallet enrollments" in the site administration.
+- New wallet dashboard: the total of all wallets, the refundable part, the money added and spent in the last 30 days compared with the 30 days before, a chart by week, the latest transactions, and the links of all management pages in groups, each with a help icon. An alert shows balances that do not match their transactions (checked every night by a new scheduled task), debts, and coupons that expire soon. It replaces the list "Extra by wallet enrollments" in the site administration, and is linked under Plugins > Enrolments and from the wallet settings.
+- The management pages and the reports have the same header: the title, breadcrumbs, what the page is for, and buttons to the related pages. The page to credit or debit a user had no title.
+- Credit or debit a user, move a balance and undo a transaction open in a popup from the dashboard, the reports and the wallet page. The pages are still there.
+- The wallet page has the balance with the main actions on top, and tabs that load only when they are opened. The tab of the managers finds a user and has the actions for this user. Old links to a tab still work.
+- The amounts keep their order in right to left languages.
 - New page "Move balance between categories" in the dashboard: move money of a user from one balance to another, also from a deleted category, or change it between refundable and non-refundable. A reason is required, both sides are in the transactions, and the total does not change.
 - New page "Change many balances" in the dashboard: add or take the same amount for up to 500 users or a cohort at once, with a preview before anything is changed. A debit never makes a balance negative.
 - New page "Undo a transaction or clear a debt" in the dashboard, also linked from each manual transaction in the report: undo a manual credit or debit one time, with the extra of the discount rules, or set a negative main balance to 0. A reason is required.

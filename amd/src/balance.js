@@ -24,15 +24,13 @@
 import Ajax from 'core/ajax';
 import {init as expenders} from 'enrol_wallet/expenders';
 
-let holder;
-let button;
-let form;
-let userInput;
-
 /**
  * Get the balance data through ajax call.
+ *
+ * @param {HTMLElement} holder where the balance is displayed.
+ * @param {HTMLElement} userInput
  */
-function getData() {
+function getData(holder, userInput) {
     let userid = parseInt(userInput.value);
 
     if (userid && !isNaN(userid)) {
@@ -55,19 +53,20 @@ function getData() {
 }
 
 export const init = (formid) => {
-    form = document.getElementById(formid);
+    // Not shared: the page and a popup could both have the form.
+    const form = document.getElementById(formid);
 
     if (!form) {
         // The confirmation page builds the form without displaying it.
         return;
     }
 
-    holder = form.querySelector("[data-purpose=balance-holder]");
-    button = form.querySelector("[name=displaybalance]");
-    userInput = form.querySelector("[name=userlist]");
+    const holder = form.querySelector("[data-purpose=balance-holder]");
+    const button = form.querySelector("[name=displaybalance]");
+    const userInput = form.querySelector("[name=userlist]");
 
     button.onclick = () => {
-        getData();
+        getData(holder, userInput);
     };
     userInput.onchange = () => {
         holder.innerHTML = '';

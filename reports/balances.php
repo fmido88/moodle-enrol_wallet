@@ -24,6 +24,7 @@
 
 use core_reportbuilder\system_report_factory;
 use enrol_wallet\local\urls\reports;
+use enrol_wallet\output\management_page;
 use enrol_wallet\reportbuilder\local\systemreports\balances;
 
 require_once('../../../config.php');
@@ -33,15 +34,11 @@ require_login();
 
 $systemcontext = context_system::instance();
 // Setup the page.
-$PAGE->set_pagelayout('admin');
-$PAGE->set_context($systemcontext);
-reports::BALANCES->set_page_url_to_me();
-$PAGE->set_title(get_string('balances', 'enrol_wallet'));
-$PAGE->set_heading(get_string('balances_report', 'enrol_wallet'));
+$page = management_page::setup(reports::BALANCES, get_string('balances', 'enrol_wallet'));
 
 $report = system_report_factory::create(balances::class, $systemcontext);
 
-echo $OUTPUT->header();
+echo $page->header();
 
 echo $report->output();
 

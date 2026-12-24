@@ -15,17 +15,23 @@
     along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 }}
 {{!
-    @template enrol_wallet/admin-tabs
+    @template enrol_wallet/nav_tabs
 
-    Admin tabs in wallet page.
+    Tabs that are links: only the open one is loaded.
 
     Example context (json):
     {
+        "tabs": [
+            {"name": "By month", "url": "https://example.com/enrol/wallet/reports/summary.php?table=months", "active": true},
+            {"name": "By source", "url": "https://example.com/enrol/wallet/reports/summary.php?table=sources", "active": false}
+        ]
     }
 }}
-<div class="enrol-wallet-administration">
-    {{#adminlinks}}
-    <a href="{{{url}}}" class="btn btn-secondary">{{label}}</a>
-    <hr>
-    {{/adminlinks}}
-</div>
+<ul class="nav nav-tabs mb-3">
+    {{#tabs}}
+    <li class="nav-item d-flex align-items-center">
+        <a class="nav-link {{#active}}active{{/active}}" href="{{url}}" {{#active}}aria-current="page"{{/active}}>{{name}}</a>
+        {{#help}}{{> core/help_icon }}{{/help}}
+    </li>
+    {{/tabs}}
+</ul>

@@ -25,6 +25,7 @@
 use enrol_wallet\local\restriction\courses;
 use enrol_wallet\local\urls\actions;
 use enrol_wallet\local\urls\manage;
+use enrol_wallet\output\management_page;
 use enrol_wallet\local\utils\options;
 
 require_once('../../../config.php');
@@ -41,11 +42,7 @@ $frontpagectx = context_course::instance(SITEID);
 require_capability('enrol/wallet:manage', $frontpagectx);
 
 // Setup the page.
-$PAGE->set_pagelayout('admin');
-$PAGE->set_context($systemcontext);
-$PAGE->set_url(manage::BULKINSTANCES->url());
-$PAGE->set_title(get_string('bulk_instancestitle', 'enrol_wallet'));
-$PAGE->set_heading(get_string('bulk_instanceshead', 'enrol_wallet'));
+$page = management_page::setup(manage::BULKINSTANCES, get_string('walletbulk', 'enrol_wallet'));
 
 $mform = new MoodleQuickForm('bulkinstances_edit', 'post', actions::BULKINSTANCES->url());
 
@@ -231,7 +228,7 @@ $mform->addElement('hidden', 'sesskey');
 $mform->setType('sesskey', PARAM_TEXT);
 $mform->setDefault('sesskey', sesskey());
 
-echo $OUTPUT->header();
+echo $page->header();
 
 // Now let's display the form.
 $mform->display();

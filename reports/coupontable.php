@@ -27,19 +27,16 @@ require_once('../../../config.php');
 use core_reportbuilder\local\filters\date;
 use enrol_wallet\local\urls\actions;
 use enrol_wallet\local\urls\reports;
+use enrol_wallet\output\management_page;
 
 $url = reports::COUPONS->url();
 $systemcontext = context_system::instance();
 
 // Setup the page.
-$PAGE->set_pagelayout('admin');
-$PAGE->set_context($systemcontext);
-$PAGE->set_url($url);
-$PAGE->set_title(get_string('coupons', 'enrol_wallet'));
-$PAGE->set_heading(get_string('coupons', 'enrol_wallet'));
-
 require_login();
 require_capability('enrol/wallet:viewcoupon', $systemcontext);
+
+$page = management_page::setup(reports::COUPONS, get_string('coupon_table', 'enrol_wallet'));
 
 $class = enrol_wallet\reportbuilder\local\systemreports\coupons::class;
 $report = core_reportbuilder\system_report_factory::create($class, $systemcontext);
@@ -55,7 +52,7 @@ if (!empty($createdfrom) || !empty($createdto)) {
     ]);
 }
 
-echo $OUTPUT->header();
+echo $page->header();
 
 echo html_writer::start_div('', ['data-region' => 'coupons-table-report-wrapper']);
 echo $report->output();

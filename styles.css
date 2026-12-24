@@ -443,3 +443,8 @@
 .enrol-wallet-tiers .enrol-wallet-tier-best {
     border-width: 2px;
 }
+/* Long words of a description don't push the amount out of the card. */
+.enrol-wallet-min0 {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}

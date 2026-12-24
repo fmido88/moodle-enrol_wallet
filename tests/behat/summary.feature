@@ -27,8 +27,15 @@ Feature: See the wallet summary
     And I log out
     And I log in as "admin"
     When I am on the "enrol_wallet > Summary" page
-    Then I should see "Course enrolments and refunds"
+    # One table at a time.
+    Then I should see "Opening balance"
+    And "Course 1" "table_row" should not exist
+    And I follow "Course enrolments and refunds"
     And I should see "45.00" in the "Course 1" "table_row"
+    And I click on "Coupons" "link" in the "#region-main .nav-tabs" "css_element"
     And I should see "70.00" in the "Fixed value coupon" "table_row"
-    And I should see "What the site owes now"
+    And I follow "What the site owes now"
     And I should see "25.00" in the "Main balance" "table_row"
+    # The way back.
+    And I click on "Wallet dashboard" "link" in the ".breadcrumb" "css_element"
+    And I should see "Latest transactions"

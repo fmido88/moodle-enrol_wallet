@@ -55,7 +55,9 @@ class transactions extends system_report {
         $userentity->add_join("JOIN {user} {$useralias} ON {$useralias}.id = {$talias}.userid");
         $this->add_entity($userentity);
 
-        $canviewall = has_capability('enrol/wallet:transaction', \core\context\system::instance());
+        // On the page of their own wallet the managers also see only their transactions.
+        $own = (bool)$this->get_parameter('own', false, PARAM_BOOL);
+        $canviewall = !$own && has_capability('enrol/wallet:transaction', \core\context\system::instance());
 
         // User can view only his usage.
         $canviewall || $this->add_base_condition_simple("{$talias}.userid", $USER->id);
@@ -92,7 +94,7 @@ class transactions extends system_report {
             $this->add_action((new action(
                 manage::CORRECT->url(['id' => ':id']),
                 new \pix_icon('e/undo', ''),
-                [],
+                ['data-walletform' => 'correct', 'data-id' => ':id'],
                 false,
                 new lang_string('undo', 'enrol_wallet')
             ))->add_callback(static fn (\stdClass $row): bool

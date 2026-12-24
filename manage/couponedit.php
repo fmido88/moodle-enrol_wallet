@@ -25,6 +25,7 @@
 use enrol_wallet\form\coupons_edit;
 use enrol_wallet\local\urls\manage;
 use enrol_wallet\local\urls\reports;
+use enrol_wallet\output\management_page;
 
 require_once('../../../config.php');
 
@@ -34,10 +35,8 @@ require_capability('enrol/wallet:editcoupon', context_system::instance());
 $id = required_param('id', PARAM_INT);
 
 // Setup the page.
-$PAGE->set_context(context_system::instance());
-manage::EDIT_COUPON->set_page_url_to_me();
-$PAGE->set_title(get_string('coupon_edit_title', 'enrol_wallet'));
-$PAGE->set_heading(get_string('coupon_edit_heading', 'enrol_wallet'));
+$title = get_string('coupon_edit_title', 'enrol_wallet');
+$page = management_page::setup(manage::EDIT_COUPON, $title, ['id' => $id], reports::COUPONS);
 
 $form = new coupons_edit(null, ['id' => $id]);
 
@@ -113,7 +112,7 @@ if ($data = $form->get_data()) {
     redirect($url, $msg, null, $notify);
 }
 
-echo $OUTPUT->header();
+echo $page->header();
 
 $form->display();
 

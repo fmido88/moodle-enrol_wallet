@@ -16,11 +16,8 @@
 
 namespace enrol_wallet\output;
 
-use context;
-use core\context\course;
 use core\context\system;
 use core\output\html_writer;
-use core\url;
 use enrol_wallet\form\charger_form;
 use enrol_wallet\local\config;
 use enrol_wallet\local\urls\manage;
@@ -110,66 +107,5 @@ class static_renderer {
         }, $out);
 
         return implode('<br>', $out);
-    }
-
-    /**
-     * Wallet administration links.
-     * @param  ?context                                                             $coursecontext
-     * @return array{adminlinks: array{url: url, label: string}, isadmintabs: bool}
-     */
-    public static function get_admins_links(?context $coursecontext = null) {
-        // phpcs:disable moodle.PHP.ForbiddenGlobalUse.BadGlobal
-        global $PAGE;
-        $context = system::instance();
-
-        if (!$coursecontext) {
-            if (isset($PAGE->context) && $PAGE->context->level >= course::LEVEL) {
-                $coursecontext = $PAGE->context;
-            } else {
-                $coursecontext = course::instance(SITEID);
-            }
-        }
-        // phpcs:enable moodle.PHP.ForbiddenGlobalUse.BadGlobal
-        $links = [];
-
-        if (dashboard::can_access()) {
-            $links[] = [
-                'url'   => manage::DASHBOARD->url(),
-                'label' => get_string('dashboard', 'enrol_wallet'),
-            ];
-        }
-
-        if (has_capability('moodle/site:config', $context)) {
-            $links[] = [
-                'url'   => new url('/admin/settings.php', ['section' => 'enrolsettingswallet']),
-                'label' => get_string('pluginconfig', 'enrol_wallet'),
-            ];
-        }
-
-        if (has_all_capabilities(['enrol/wallet:config', 'enrol/wallet:manage'], $context)) {
-            $links[] = [
-                'url'   => manage::CONDITIONAL_DISCOUNT->url(),
-                'label' => get_string('conditionaldiscount_link_desc', 'enrol_wallet'),
-            ];
-        }
-
-        $links = array_merge($links, self::coupons_urls(true));
-
-        if (has_capability('enrol/wallet:bulkedit', $context)) {
-            $links[] = [
-                'url'   => manage::BULKENROLMENTS->url(),
-                'label' => get_string('bulkeditor', 'enrol_wallet'),
-            ];
-
-            $links[] = [
-                'url'   => manage::BULKINSTANCES->url(),
-                'label' => get_string('walletbulk', 'enrol_wallet'),
-            ];
-        }
-
-        return [
-            'adminlinks'   => $links,
-            'isadmintabs'  => !empty($links),
-        ];
     }
 }

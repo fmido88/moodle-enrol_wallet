@@ -28,6 +28,7 @@ use enrol_wallet\local\urls\manage;
 use enrol_wallet\local\wallet\balance;
 use enrol_wallet\local\wallet\balance_op;
 use enrol_wallet\local\wallet\bulk_op;
+use enrol_wallet\output\management_page;
 
 require_once('../../../config.php');
 
@@ -40,11 +41,7 @@ $context = context_system::instance();
 $title = get_string('bulkbalance', 'enrol_wallet');
 $url = manage::BULK_BALANCE->url();
 
-$PAGE->set_context($context);
-$PAGE->set_pagelayout('admin');
-$PAGE->set_url($url);
-$PAGE->set_title($title);
-$PAGE->set_heading($title);
+$page = management_page::setup(manage::BULK_BALANCE, $title);
 
 require_capability('enrol/wallet:creditdebit', $context);
 
@@ -122,7 +119,7 @@ $table = function (array $head, array $data): string {
     return html_writer::div(html_writer::table($table), 'table-responsive');
 };
 
-echo $OUTPUT->header();
+echo $page->header();
 
 if ($preview !== '') {
     $request = $SESSION->enrol_wallet_bulkbalance ?? null;
@@ -227,7 +224,6 @@ if ($result) {
     }
 }
 
-echo html_writer::tag('p', get_string('bulkbalance_intro', 'enrol_wallet', bulk_op::MAX_USERS));
 $form->display();
 
 echo $OUTPUT->footer();

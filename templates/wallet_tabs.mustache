@@ -17,42 +17,72 @@
 {{!
     @template enrol_wallet/wallet_tabs
 
-    TODO describe template wallet-tabs
+    The wallet page: the balance with the main actions, and the open tab.
 
     Example context (json):
     {
+        "balance": {"balance": "360.00", "currency": "EGP", "main": "300.00", "norefund": "20.00", "hasdetails": true,
+            "catdetails": [{"name": "Physics", "refundable": "40.00", "nonrefundable": "20.00", "total": "60.00"}]},
+        "topupurl": "https://example.com/enrol/wallet/wallet.php#linktopup",
+        "transferurl": "https://example.com/enrol/wallet/pages/transfer.php",
+        "tabs": [{"name": "Overview", "url": "https://example.com/enrol/wallet/wallet.php", "active": true}],
+        "active": "overview",
+        "content": "",
+        "oldtabs": "{}"
     }
 }}
-<ul class="nav nav-tabs" role="tablist">
-    {{#pages}}
-    <li class="nav-item {{#isactive}}active{{/isactive}}" data-key="{{key}}">
-        <a class="nav-link" href="#link{{key}}" title="{{name}}" role="tab" data-toggle="tab" data-bs-toggle="tab" data-text="{{name}}">{{name}}</a>
-    </li>
-    {{/pages}}
-</ul>
-<div class="tab-content mt-3">
-    {{#pages}}
-    <div class="tab-pane {{#isactive}}active show{{/isactive}}" id="link{{key}}" role="tabpanel">
-        {{#prerendered}}
-            {{{content}}}
-        {{/prerendered}}
-        {{^prerendered}}
-            {{#isadmin}}
-                {{#context}}
-                {{> enrol_wallet/admin-tabs }}
-                {{/context}}
-            {{/isadmin}}
-            {{#isbalance}}
-                {{#context}}
-                {{> enrol_wallet/display }}
-                {{/context}}
-            {{/isbalance}}
-            {{#istopup}}
-                {{#context}}
-                {{> enrol_wallet/topup_options }}
-                {{/context}}
-            {{/istopup}}
-        {{/prerendered}}
+<div class="enrol-wallet-page">
+    {{#balance}}
+    <div class="card mb-4" id="linkbalance">
+        <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <div class="text-muted">{{#str}}wallet_yourbalance, enrol_wallet{{/str}}</div>
+                <div class="h2 my-1"><bdi dir="ltr">{{balance}} {{currency}}</bdi></div>
+                <div class="small text-muted">
+                    {{#str}}mainbalance, enrol_wallet{{/str}} <bdi dir="ltr">{{main}}</bdi>
+                    &middot; {{#str}}notrefund, enrol_wallet{{/str}} <bdi dir="ltr">{{norefund}}</bdi>
+                </div>
+                {{#hasdetails}}
+                <details class="mt-2">
+                    <summary>{{#str}}moredetails, enrol_wallet{{/str}}</summary>
+                    <ul class="list-unstyled mb-0 mt-2">
+                        {{#catdetails}}
+                        <li class="mb-2">
+                            <strong>{{name}}: <bdi dir="ltr">{{total}}</bdi></strong><br>
+                            <span class="small text-muted">
+                                {{#str}}refundable, enrol_wallet{{/str}}: <bdi dir="ltr">{{refundable}}</bdi>
+                                &middot; {{#str}}nonrefundable, enrol_wallet{{/str}}: <bdi dir="ltr">{{nonrefundable}}</bdi>
+                            </span>
+                        </li>
+                        {{/catdetails}}
+                    </ul>
+                </details>
+                {{/hasdetails}}
+                {{#policy}}
+                <details class="mt-2">
+                    <summary>{{#str}}refundpolicy, enrol_wallet{{/str}}</summary>
+                    <div class="mt-2">{{{policy}}}</div>
+                </details>
+                {{/policy}}
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-primary" href="{{topupurl}}">
+                    <i class="fa fa-circle-plus fa-fw" aria-hidden="true"></i> {{#str}}wallet_topup, enrol_wallet{{/str}}
+                </a>
+                {{#transferurl}}
+                <a class="btn btn-outline-secondary" href="{{transferurl}}">
+                    <i class="fa fa-paper-plane fa-fw" aria-hidden="true"></i> {{#str}}wallet_transfer, enrol_wallet{{/str}}
+                </a>
+                {{/transferurl}}
+            </div>
+        </div>
     </div>
-    {{/pages}}
+    {{/balance}}
+    {{> enrol_wallet/nav_tabs }}
+    <div data-region="wallet-{{active}}">{{{content}}}</div>
 </div>
+{{#js}}
+    require(['enrol_wallet/oldtabs'], function(oldtabs) {
+        oldtabs.init({{{oldtabs}}});
+    });
+{{/js}}

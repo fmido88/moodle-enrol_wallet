@@ -17,6 +17,7 @@
 namespace enrol_wallet\local\reports;
 
 use enrol_wallet\local\coupons\types\base as coupon_type;
+use enrol_wallet\local\utils\timedate;
 use enrol_wallet\local\wallet\balance_op;
 
 /**
@@ -237,6 +238,52 @@ class ledger {
     }
 
     /**
+     * The money added and taken in each of the last weeks, the last one ends today. Moves are left out.
+     *
+     * @param  int     $weeks
+     * @param  int     $now
+     * @return array[] each week with: time (its first day), added, taken.
+     */
+    public static function get_weeks(int $weeks, int $now): array {
+        global $DB;
+
+        $today = usergetdate($now);
+        $borders = [];
+
+        for ($i = $weeks; $i >= 0; $i--) {
+            // Not by subtracting seconds: a day is not always 24 hours.
+            $borders[] = make_timestamp($today['year'], $today['mon'], $today['mday'] + 1 - 7 * $i);
+        }
+
+        $cases = '';
+        foreach (array_slice($borders, 1) as $index => $border) {
+            $cases .= " WHEN timecreated < " . (int)$border . " THEN $index";
+        }
+        $weeksql = "CASE $cases ELSE $weeks END";
+
+        $records = $DB->get_records_sql(
+            "SELECT $weeksql AS weeknum,
+                    SUM(CASE WHEN type = 'credit' THEN amount ELSE 0 END) AS added,
+                    SUM(CASE WHEN type = 'debit' THEN amount ELSE 0 END) AS taken
+               FROM {enrol_wallet_transactions}
+              WHERE timecreated >= :start AND timecreated < :end AND (opby IS NULL OR opby <> :move)
+           GROUP BY $weeksql",
+            ['start' => reset($borders), 'end' => end($borders), 'move' => balance_op::MOVE]
+        );
+        $result = [];
+
+        for ($i = 0; $i < $weeks; $i++) {
+            $result[] = [
+                'time'  => $borders[$i],
+                'added' => round((float)($records[$i]->added ?? 0), 2),
+                'taken' => round((float)($records[$i]->taken ?? 0), 2),
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
      * The money added and taken in a period by the source of the transactions. Moves are left out.
      * Deleted users are left out.
      *
@@ -420,6 +467,17 @@ class ledger {
         [$from, $params] = self::get_mismatch_sql();
 
         return $DB->count_records_sql("SELECT COUNT(u.id) $from", $params);
+    }
+
+    /**
+     * Save the number of mismatches for the dashboard. Counting them reads all transactions, too slow for each view.
+     *
+     * @param  int  $count
+     * @return void
+     */
+    public static function save_mismatches(int $count): void {
+        set_config('mismatches', $count, 'enrol_wallet');
+        set_config('mismatchestime', timedate::time(), 'enrol_wallet');
     }
 
     /**

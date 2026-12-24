@@ -196,6 +196,8 @@ class pages {
             return '';
         }
 
+        $data = (array)$data;
+
         if (empty($pageurl)) {
             $pageurl = new moodle_url(qualified_me());
         }
@@ -205,6 +207,17 @@ class pages {
         $confirmurl->param('return', $returnurl->out_as_local_url());
         $confirmbutton = new single_button($confirmurl, get_string('confirm'), 'post');
         $cancelbutton = new single_button($returnurl, get_string('cancel'), 'post');
+
+        return $OUTPUT->confirm(self::get_charger_message($data), $confirmbutton, $cancelbutton);
+    }
+
+    /**
+     * What will happen to the wallet of the user, to be read before the confirmation.
+     * @param  array  $data the submitted data.
+     * @return string
+     */
+    public static function get_charger_message(array $data): string {
+        global $OUTPUT;
 
         if (!empty($data['category'])) {
             $category = core_course_category::get($data['category'], IGNORE_MISSING, true);
@@ -246,6 +259,10 @@ class pages {
                 }
                 break;
 
+            case 'reset':
+                $msg = get_string('confirm_reset', 'enrol_wallet', $a);
+                break;
+
             default:
                 $msg = '';
         }
@@ -257,10 +274,10 @@ class pages {
 
         if (!empty($data['reason'])) {
             $msg .= html_writer::empty_tag('br');
-            $msg .= get_string('transactionreason', 'enrol_wallet') . ": {$data['reason']}";
+            $msg .= get_string('transactionreason', 'enrol_wallet') . ': ' . s($data['reason']);
         }
 
-        return $OUTPUT->confirm($msg, $confirmbutton, $cancelbutton);
+        return $msg;
     }
 
     /**

@@ -29,6 +29,7 @@ use enrol_wallet\local\config;
 use enrol_wallet\local\urls\manage;
 use enrol_wallet\local\wallet\balance;
 use enrol_wallet\local\wallet\balance_op;
+use enrol_wallet\output\management_page;
 
 require_once('../../../config.php');
 
@@ -44,11 +45,7 @@ $title = get_string('correct', 'enrol_wallet');
 $pageurl = manage::CORRECT->url();
 $userurl = new moodle_url($pageurl, $userid ? ['userid' => $userid] : []);
 
-$PAGE->set_context($context);
-$PAGE->set_pagelayout('admin');
-$PAGE->set_url($record ? new moodle_url($pageurl, ['id' => $id]) : $userurl);
-$PAGE->set_title($title);
-$PAGE->set_heading($title);
+$page = management_page::setup(manage::CORRECT, $title, $record ? ['id' => $id] : ($userid ? ['userid' => $userid] : []));
 
 require_all_capabilities(['enrol/wallet:creditdebit', 'enrol/wallet:transaction'], $context);
 
@@ -58,40 +55,19 @@ if ((int)config::make()->walletsource !== balance::MOODLE) {
 
 $user = $userid ? core_user::get_user($userid, '*', MUST_EXIST) : null;
 $form = null;
-$info = null;
 
 if ($user) {
     // Not deleted: a suspended user still has a wallet to correct.
     core_user::require_active_user($user);
-    $wallet = new balance_op($user->id);
-    $debt = $wallet->get_debt();
+    $form = new correct_form($pageurl->out(false), $record ? ['id' => $id] : ['userid' => $user->id]);
 
-    if ($record) {
-        $info = balance_op::get_undo_info($record);
-        $form = $info['problem'] ? null : new correct_form($pageurl, [
-            'hidden' => ['id' => $id],
-            'button' => get_string('undo', 'enrol_wallet'),
-        ]);
-    } else if ($debt > 0) {
-        $form = new correct_form($pageurl, [
-            'hidden' => ['userid' => $user->id],
-            'button' => get_string('cleardebt', 'enrol_wallet'),
-        ]);
-    }
-
-    if ($form?->is_cancelled()) {
+    if ($form->is_cancelled()) {
         redirect($record ? $userurl : $pageurl);
     }
 
-    if ($data = $form?->get_data()) {
+    if ($data = $form->get_data()) {
         try {
-            if ($record) {
-                $wallet->undo($id, trim($data->reason));
-                $message = get_string('undo_done', 'enrol_wallet', $id);
-            } else {
-                $wallet->clear_debt(trim($data->reason));
-                $message = get_string('cleardebt_done', 'enrol_wallet', format_float($debt, 2));
-            }
+            $message = $form->process($data->reason);
         } catch (moodle_exception $e) {
             // The money was spent, or another manager was faster.
             redirect($PAGE->url, $e->getMessage(), null, notification::NOTIFY_ERROR);
@@ -101,11 +77,7 @@ if ($user) {
     }
 }
 
-echo $OUTPUT->header();
-
-if (!$user) {
-    echo html_writer::tag('p', get_string('correct_intro', 'enrol_wallet'));
-}
+echo $page->header();
 
 $chooser = new select_user_form($pageurl, null, 'get');
 $chooser->set_data(['userid' => $userid ?: null]);
@@ -114,39 +86,13 @@ $chooser->display();
 if ($user) {
     echo $OUTPUT->heading(fullname($user), 3);
 
-    if ($record) {
-        $sign = $record->type === 'debit' ? '-' : '+';
-        $table = new html_table();
-        $table->data = [
-            [get_string('undo_number', 'enrol_wallet'), $id],
-            [get_string('time'), userdate($record->timecreated)],
-            [get_string('category'), balance_op::get_bucket_name((int)$record->category)],
-            [get_string('amount', 'enrol_wallet'), $sign . format_float($record->amount, 2)],
-            [get_string('description'), s($record->descripe)],
-        ];
+    echo $form->get_details();
 
-        if ($info['extra'] > 0) {
-            $table->data[] = [get_string('source_conditionaldiscount', 'enrol_wallet'), '+' . format_float($info['extra'], 2)];
-        }
-
-        echo html_writer::div(html_writer::table($table), 'table-responsive');
-
-        if ($info['problem']) {
-            echo $OUTPUT->notification(get_string($info['problem'], 'enrol_wallet'), 'info', false);
-            echo html_writer::link($userurl, get_string('back'));
-        } else {
-            $explain = $record->type === 'debit' ? 'undo_debit' : 'undo_credit';
-            echo html_writer::tag('p', get_string($explain, 'enrol_wallet', format_float($info['amount'], 2)));
-        }
-    } else {
-        if ($debt > 0) {
-            echo html_writer::tag('p', get_string('cleardebt_explain', 'enrol_wallet', format_float($debt, 2)));
-        } else {
-            echo $OUTPUT->notification(get_string('cleardebt_nodebt', 'enrol_wallet'), 'info', false);
-        }
+    if (!$form->get_problem()) {
+        $form->display();
+    } else if ($record) {
+        echo html_writer::link($userurl, get_string('back'));
     }
-
-    $form?->display();
 
     if (!$record) {
         echo $OUTPUT->heading(get_string('undo_last', 'enrol_wallet'), 4);
@@ -167,11 +113,15 @@ if ($user) {
             $rowinfo = balance_op::get_undo_info($row);
             $action = $rowinfo['problem']
                 ? get_string($rowinfo['problem'] . '_short', 'enrol_wallet')
-                : html_writer::link(new moodle_url($pageurl, ['id' => $row->id]), get_string('undo', 'enrol_wallet'));
+                : html_writer::link(
+                    new moodle_url($pageurl, ['id' => $row->id]),
+                    get_string('undo', 'enrol_wallet'),
+                    ['data-walletform' => 'correct', 'data-id' => $row->id]
+                );
             $table->data[] = [
                 userdate($row->timecreated, get_string('strftimedatetimeshort', 'langconfig')),
                 balance_op::get_bucket_name((int)$row->category),
-                ($row->type === 'debit' ? '-' : '+') . format_float($row->amount, 2),
+                html_writer::tag('bdi', ($row->type === 'debit' ? '-' : '+') . format_float($row->amount, 2), ['dir' => 'ltr']),
                 s($row->descripe),
                 $action,
             ];

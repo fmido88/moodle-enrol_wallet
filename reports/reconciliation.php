@@ -27,6 +27,7 @@ use enrol_wallet\local\reports\ledger;
 use enrol_wallet\local\urls\manage;
 use enrol_wallet\local\urls\reports;
 use enrol_wallet\local\wallet\balance;
+use enrol_wallet\output\management_page;
 
 require_once('../../../config.php');
 
@@ -40,11 +41,7 @@ $context = context_system::instance();
 $title = get_string('reconciliation_report', 'enrol_wallet');
 $url = reports::RECONCILIATION->url();
 
-$PAGE->set_context($context);
-$PAGE->set_pagelayout('admin');
-$PAGE->set_url($url, $page ? ['page' => $page] : []);
-$PAGE->set_title($title);
-$PAGE->set_heading($title);
+$managementpage = management_page::setup(reports::RECONCILIATION, $title, $page ? ['page' => $page] : []);
 
 require_capability('enrol/wallet:viewotherbalance', $context);
 require_capability('enrol/wallet:transaction', $context);
@@ -76,11 +73,11 @@ if ($dataformat) {
     die;
 }
 
-echo $OUTPUT->header();
-
-echo html_writer::tag('p', get_string('reconciliation_desc', 'enrol_wallet'));
+echo $managementpage->header();
 
 $count = ledger::count_mismatches();
+// The alert on the dashboard is up to date too.
+ledger::save_mismatches($count);
 
 if (!$count) {
     echo $OUTPUT->notification(get_string('reconciliation_none', 'enrol_wallet'), 'success', false);
