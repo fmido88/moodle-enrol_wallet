@@ -43,12 +43,19 @@
         "hasolder": true,
         "olderpage": 1,
         "hasnewer": false,
-        "newerpage": 0
+        "newerpage": 0,
+        "cancoupon": true
     }
 }}
 {{#firstpage}}
 {{> enrol_wallet/mobile_balance }}
 {{/firstpage}}
+{{#cancoupon}}
+<ion-button expand="block" fill="outline" class="ion-margin" (click)="walletUseCoupon()">
+    <ion-icon name="fas-ticket" slot="start" aria-hidden="true"></ion-icon>
+    {{#str}}mobile_couponuse, enrol_wallet{{/str}}
+</ion-button>
+{{/cancoupon}}
 <ion-list>
     <ion-item-divider>
         <ion-label><h2>{{#str}}transactions, enrol_wallet{{/str}}</h2></ion-label>

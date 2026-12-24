@@ -1032,7 +1032,5 @@ class settings {
             $setting->set_updatedcallback([mobile::class, 'settings_updated']);
             $page->add($setting);
         }
-
-        $page->hide_if('enrol_wallet/mobile_coupons', 'enrol_wallet/mobile_spend');
     }
 }

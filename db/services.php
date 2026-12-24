@@ -68,6 +68,12 @@ $functions = [
         'type'        => 'write',
         'services'    => [MOODLE_OFFICIAL_MOBILE_SERVICE],
     ],
+    'enrol_wallet_mobile_coupon' => [
+        'classname'   => 'enrol_wallet\external\mobile_coupon',
+        'description' => 'Add the money of a coupon to the wallet of the current user, for the Moodle app.',
+        'type'        => 'write',
+        'services'    => [MOODLE_OFFICIAL_MOBILE_SERVICE],
+    ],
     'enrol_wallet_get_offer_form_fragment' => [
         'classname'   => 'enrol_wallet\external\offers_form',
         'methodname'  => 'get_form_fragment',

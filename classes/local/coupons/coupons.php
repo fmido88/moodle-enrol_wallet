@@ -430,9 +430,9 @@ class coupons {
      *
      * @param  int  $area
      * @param  int  $areaid
-     * @return void
+     * @return bool true if the coupon was used: its value was added, or it enrolled the user.
      */
-    public function apply_coupon(int $area = areas\topup::AREA, int $areaid = 0): void {
+    public function apply_coupon(int $area = areas\topup::AREA, int $areaid = 0): bool {
         global $DB;
 
         if (!isset($this->valid)) {
@@ -442,9 +442,10 @@ class coupons {
         if (!$this->valid) {
             \core\notification::error($this->error ?? get_string('error', 'error'));
 
-            return;
+            return false;
         }
 
+        $used = false;
         // The credit and the use of the coupon are saved together: a use refused at the end (the coupon was used up
         // by a request at the same time) cancels the credit too.
         $transaction = $DB->start_delegated_transaction();
@@ -469,8 +470,11 @@ class coupons {
                 $this->valid = false;
                 $this->error = get_string('coupon_used_up', 'enrol_wallet');
                 \core\notification::error($this->error);
+                $used = false;
             }
         }
+
+        return $used;
     }
 
     /**

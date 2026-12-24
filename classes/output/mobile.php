@@ -70,9 +70,13 @@ class mobile {
             'hasnewer'        => $page > 0,
             'olderpage'       => $page + 1,
             'newerpage'       => $page - 1,
+            'cancoupon'       => $page === 0 && helper::can_use_coupons(),
         ];
+        $script = $data['cancoupon']
+            ? self::get_script('wallet', ['couponapply', 'couponcode', 'couponerror', 'couponuse'])
+            : '';
 
-        return helper::page($OUTPUT->render_from_template('enrol_wallet/mobile_wallet', $data));
+        return helper::page($OUTPUT->render_from_template('enrol_wallet/mobile_wallet', $data), $script);
     }
 
     /**
@@ -82,13 +86,23 @@ class mobile {
      * @return array
      */
     public static function mobile_enrol(array $args = []): array {
+        return helper::page('', self::get_script('enrol', [
+            'couponapply', 'couponplaceholder', 'enrolfor', 'enrolfree', 'enroltitle', 'error', 'price', 'topupsite',
+            'yourbalance',
+        ]));
+    }
+
+    /**
+     * A script of the app with its strings and the common functions.
+     *
+     * @param  string   $file  name of the file in the directory "mobile"
+     * @param  string[] $names the strings of the script, without "mobile_"
+     * @return string
+     */
+    private static function get_script(string $file, array $names): string {
         global $CFG;
 
         $strings = ['cancel' => get_string('cancel')];
-        $names = [
-            'couponapply', 'couponplaceholder', 'enrolfor', 'enrolfree', 'enroltitle', 'error', 'price', 'topupsite',
-            'yourbalance',
-        ];
 
         foreach ($names as $name) {
             // The script replaces the marker with the value.
@@ -96,9 +110,10 @@ class mobile {
         }
 
         $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE;
-        $code = file_get_contents($CFG->dirroot . '/enrol/wallet/mobile/enrol.js');
+        $directory = $CFG->dirroot . '/enrol/wallet/mobile';
 
-        return helper::page('', 'const WALLET_STRINGS = ' . json_encode($strings, $flags) . ";\n" . $code);
+        return 'const WALLET_STRINGS = ' . json_encode($strings, $flags) . ";\n"
+            . file_get_contents("$directory/common.js") . "\n" . file_get_contents("$directory/$file.js");
     }
 
     /**

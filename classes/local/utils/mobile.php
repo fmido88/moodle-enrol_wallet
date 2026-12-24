@@ -17,9 +17,11 @@
 namespace enrol_wallet\local\utils;
 
 use core\exception\moodle_exception;
+use core\lock\lock_config;
 use core_course_category;
 use enrol_wallet\local\config;
 use enrol_wallet\local\coupons\areas\enrol as enrol_area;
+use enrol_wallet\local\coupons\areas\topup as topup_area;
 use enrol_wallet\local\coupons\coupons;
 use enrol_wallet\local\wallet\balance;
 use enrol_wallet_plugin;
@@ -33,6 +35,12 @@ use stdClass;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class mobile {
+    /**
+     * Seconds in which the same coupon typed again by the same user is a repeated request, not another use.
+     * @var int
+     */
+    public const REPEAT_TIME = 60;
+
     /**
      * Can the balance be spent inside the app?
      * @return bool
@@ -169,6 +177,75 @@ class mobile {
         coupons::set_session_coupon($code);
 
         return null;
+    }
+
+    /**
+     * Add the money of a coupon to the wallet of the current user.
+     *
+     * Phones repeat a request when the network is slow, so the same code is not used again at once: a coupon that can be
+     * used many times would lose a use, and one that can be used one time would look refused although it was accepted.
+     *
+     * @param  string $code
+     * @return array  if the money is in the wallet (bool), and the message for the user.
+     */
+    public static function topup_by_coupon(string $code): array {
+        global $DB, $USER;
+
+        if (!self::can_use_coupons()) {
+            return [false, get_string('mobile_couponsdisabled', 'enrol_wallet')];
+        }
+
+        $code = coupons::resolve_code($code);
+
+        if ($code === '') {
+            return [false, get_string('coupon_notexist', 'enrol_wallet')];
+        }
+
+        $lock = lock_config::get_lock_factory('enrol_wallet')->get_lock("mobile_coupon_{$USER->id}", 10);
+
+        if (!$lock) {
+            return [false, get_string('mobile_couponerror', 'enrol_wallet')];
+        }
+
+        try {
+            $repeated = $DB->record_exists_select(
+                'enrol_wallet_coupons_usage',
+                'code = :code AND userid = :userid AND area = :area AND timeused > :since',
+                [
+                    'code'   => $code,
+                    'userid' => $USER->id,
+                    'area'   => topup_area::AREA,
+                    'since'  => timedate::time() - self::REPEAT_TIME,
+                ]
+            );
+
+            if ($repeated) {
+                return [true, get_string('mobile_couponrepeated', 'enrol_wallet')];
+            }
+
+            $coupon = new coupons($code);
+            $valid = $coupon->validate_coupon(topup_area::AREA);
+
+            if ($valid !== true) {
+                $nothere = $valid === get_string('coupon_applynothere', 'enrol_wallet');
+                $message = $nothere && $coupon->coupon->is_discount_coupon()
+                    ? get_string('mobile_couponisdiscount', 'enrol_wallet')
+                    : (string)$valid;
+
+                return [false, self::clean_text($message) ?: get_string('coupon_notexist', 'enrol_wallet')];
+            }
+
+            if (!$coupon->apply_coupon(topup_area::AREA)) {
+                // The coupon was used up by another request, or the money was not added.
+                $error = $coupon->is_valid() ? '' : (string)$coupon->get_error();
+
+                return [false, self::clean_text($error) ?: get_string('mobile_couponerror', 'enrol_wallet')];
+            }
+
+            return [true, get_string('mobile_couponadded', 'enrol_wallet', self::format_amount($coupon->get_value()))];
+        } finally {
+            $lock->release();
+        }
     }
 
     /**
