@@ -23,9 +23,12 @@
 
 const loadedAt = Date.now();
 
-// The app calls this each time the page is displayed.
-this.ionViewWillEnter = () => {
-    if ((window.enrolWalletChanged || 0) > loadedAt) {
-        refreshPage();
-    }
-};
+// The app calls this each time the page is displayed. It is added only after the page is created: the app keeps an earlier call
+// until then, and stops with an error when it finds the function ("params is not iterable").
+setTimeout(() => {
+    this.ionViewWillEnter = () => {
+        if ((window.enrolWalletChanged || 0) > loadedAt) {
+            refreshPage();
+        }
+    };
+});
