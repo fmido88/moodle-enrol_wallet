@@ -344,7 +344,7 @@ class balance_op extends balance {
     private function do_reset_balance(string $reason): void {
         global $DB, $USER;
         $oldbalance = $this->get_valid_balance();
-        $this->amount = $oldbalance;
+        $oldtotal = $this->get_total_balance();
 
         $this->details->refundable = 0;
         $this->details->nonrefundable = 0;
@@ -357,17 +357,21 @@ class balance_op extends balance {
 
         $this->update();
 
+        // What was really removed. The reset of a debt is a credit, and the amount of a transaction is never negative.
+        $removed = $oldtotal - $this->get_total_balance();
+        $this->amount = abs($removed);
+
         $desc = get_string('balance_reset_desc', 'enrol_wallet', fullname($USER));
 
         if (!empty($reason)) {
             $desc .= ": $reason";
         }
 
-        $operation = $oldbalance > 0 ? self::DEBIT : self::CREDIT;
+        $operation = $removed > 0 ? self::DEBIT : self::CREDIT;
         $recorddata = [
             'userid'      => $this->userid,
             'type'        => $operation,
-            'amount'      => $oldbalance,
+            'amount'      => $this->amount,
             'balbefore'   => $oldbalance,
             'balance'     => 0,
             'norefund'    => 0,

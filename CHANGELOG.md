@@ -11,6 +11,7 @@
 - New settings tab "Moodle app": enrol in the app, coupons in the app, and links to the website to top up. All are off by default, check the rules of the app stores before you enable them.
 - A discount coupon with a limited number of uses is used up together with the enrolment. Two students who used its last use at the same moment both got the discount, now the second one is not charged and sees that the coupon is used up.
 - Resetting a balance runs under the same lock as the other operations.
+- Resetting a negative balance saved a transaction with a negative amount, now it is a credit of the debt.
 - The tellers of the top up options no longer call a function that is deprecated on Moodle 5.3.
 - The email link of the referral page has the site name, the gift and the sign up link instead of raw placeholders.
 

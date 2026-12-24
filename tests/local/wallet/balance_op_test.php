@@ -26,6 +26,7 @@
 namespace enrol_wallet\local\wallet;
 
 use enrol_wallet\local\config;
+use enrol_wallet\local\reports\ledger;
 use enrol_wallet\local\utils\timedate;
 
 /**
@@ -1195,6 +1196,8 @@ final class balance_op_test extends \advanced_testcase {
      * @return void
      */
     public function test_reset_balance(): void {
+        global $DB;
+
         $this->resetAfterTest();
         $user = $this->getDataGenerator()->create_user();
         $parentcat = $this->getDataGenerator()->create_category();
@@ -1216,6 +1219,13 @@ final class balance_op_test extends \advanced_testcase {
         $this->assertEquals(-300, $op->get_total_balance());
         $op->reset_balance();
         $this->assertEquals(0, $op->get_total_balance());
+
+        // The debt is cleared by a credit, so the transactions still give the balance.
+        $records = $DB->get_records('enrol_wallet_transactions', ['userid' => $user->id], 'id DESC', '*', 0, 1);
+        $last = reset($records);
+        $this->assertSame('credit', $last->type);
+        $this->assertEquals(300, $last->amount);
+        $this->assertSame(0, ledger::count_mismatches());
 
         $op = new balance_op($user->id);
         $op->credit(400);
@@ -1258,6 +1268,7 @@ final class balance_op_test extends \advanced_testcase {
         $this->assertEquals(1200, $op->get_total_balance());
         $op->reset_balance();
         $this->assertEquals(800, $op->get_total_balance());
+        $this->assertSame(0, ledger::count_mismatches());
     }
 
     /**
