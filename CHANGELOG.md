@@ -1,7 +1,7 @@
 # Wallet Enrollment for Moodle #
 ==========
 ## V 6.4.0 ##
-- New page "Wallet summary" for managers: the opening and closing balance, the money added and taken and the number of transactions by month, the same by source, and what the site owes now by category. Each table can be downloaded.
+- New page "Wallet summary" for managers: the opening and closing balance, the money added and taken and the number of transactions by month, the same by source, what was paid and refunded in each course, the used coupons by type, and what the site owes now by category. Each table can be downloaded.
 - The transactions report has a new "Source" column and filter for managers.
 - New page "Balance check" for managers: the users whose transactions do not give their stored balance. It changes nothing.
 - New wallet dashboard: the total of all wallets, the refundable part, debts, users with a balance, the activity of the last 30 days, and the links of all management pages in groups. It replaces the list "Extra by wallet enrollments" in the site administration.

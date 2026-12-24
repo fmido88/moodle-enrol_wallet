@@ -16,6 +16,7 @@
 
 namespace enrol_wallet\local\reports;
 
+use enrol_wallet\local\coupons\types\base as coupon_type;
 use enrol_wallet\local\wallet\balance_op;
 
 /**
@@ -273,6 +274,97 @@ class ledger {
 
         // Keep the order of the list, "Other" is the last.
         return array_replace(array_intersect_key(array_flip(self::SOURCES), $sources), $sources);
+    }
+
+    /**
+     * What was paid from the wallets for the enrolment in each course in a period, and what was given back.
+     * A refund is counted in the period in which it was made. Deleted users are left out.
+     *
+     * @param  int     $from a time in the first day.
+     * @param  int     $to   a time in the last day.
+     * @return array[] the biggest payment first, each with: courseid (0 when the course or the enrolment method
+     *                 is deleted), paid, payments, refunded, refunds, net.
+     */
+    public static function get_by_course(int $from, int $to): array {
+        global $DB;
+
+        $borders = self::get_borders($from, $to);
+        $course = balance_op::D_ENROL_COURSE;
+        [$paidsql, $paidparams] = $DB->get_in_or_equal([$course, balance_op::D_ENROL_INSTANCE], SQL_PARAMS_NAMED, 'paid');
+        [$backsql, $backparams] = $DB->get_in_or_equal([balance_op::C_UNENROL, balance_op::C_ROLLBACK], SQL_PARAMS_NAMED, 'back');
+
+        // The thing of the old payments is the course, of all others it is the enrolment instance.
+        // Other operations than an enrolment are given back without a thing.
+        $records = $DB->get_records_sql(
+            "SELECT COALESCE(c.id, 0) AS courseid,
+                    SUM(CASE WHEN t.type = 'debit' THEN t.amount ELSE 0 END) AS paid,
+                    SUM(CASE WHEN t.type = 'debit' THEN 1 ELSE 0 END) AS payments,
+                    SUM(CASE WHEN t.type = 'credit' THEN t.amount ELSE 0 END) AS refunded,
+                    SUM(CASE WHEN t.type = 'credit' THEN 1 ELSE 0 END) AS refunds
+               FROM {enrol_wallet_transactions} t
+               JOIN {user} u ON u.id = t.userid AND u.deleted = 0
+          LEFT JOIN {enrol} e ON e.id = t.thingid AND t.opby <> '$course'
+          LEFT JOIN {course} c ON c.id = CASE WHEN t.opby = '$course' THEN t.thingid ELSE e.courseid END
+              WHERE t.timecreated >= :start AND t.timecreated < :end
+                    AND ((t.type = 'debit' AND t.opby $paidsql) OR (t.type = 'credit' AND t.opby $backsql AND t.thingid > 0))
+           GROUP BY COALESCE(c.id, 0)",
+            ['start' => reset($borders), 'end' => end($borders)] + $paidparams + $backparams
+        );
+
+        $courses = array_map(fn ($record) => [
+            'courseid' => (int)$record->courseid,
+            'paid'     => round((float)$record->paid, 5),
+            'payments' => (int)$record->payments,
+            'refunded' => round((float)$record->refunded, 5),
+            'refunds'  => (int)$record->refunds,
+            'net'      => round($record->paid - $record->refunded, 5),
+        ], array_values($records));
+        usort($courses, fn ($a, $b) => [$b['paid'], $b['refunded']] <=> [$a['paid'], $a['refunded']]);
+
+        return $courses;
+    }
+
+    /**
+     * The coupons used in a period by type. Deleted users are left out.
+     *
+     * @param  int     $from a time in the first day.
+     * @param  int     $to   a time in the last day.
+     * @return array[] the most used type first, each with: type, uses, coupons, users,
+     *                 added (the money that the coupons put in the wallets, null for the types that only give a discount
+     *                 or an enrolment: the amount of a discount is not saved with the use).
+     */
+    public static function get_by_coupon_type(int $from, int $to): array {
+        global $DB;
+
+        $borders = self::get_borders($from, $to);
+        $records = $DB->get_records_sql(
+            "SELECT cu.type,
+                    COUNT(cu.id) AS uses,
+                    COUNT(DISTINCT cu.code) AS coupons,
+                    COUNT(DISTINCT cu.userid) AS users,
+                    SUM(cu.value) AS total
+               FROM {enrol_wallet_coupons_usage} cu
+               JOIN {user} u ON u.id = cu.userid AND u.deleted = 0
+              WHERE cu.timeused >= :start AND cu.timeused < :end
+           GROUP BY cu.type",
+            ['start' => reset($borders), 'end' => end($borders)]
+        );
+
+        $types = [];
+
+        foreach ($records as $record) {
+            $class = coupon_type::get_class_name_from_type($record->type);
+            $types[] = [
+                'type'    => $record->type,
+                'uses'    => (int)$record->uses,
+                'coupons' => (int)$record->coupons,
+                'users'   => (int)$record->users,
+                'added'   => $class && $class::is_topup_coupon() ? round((float)$record->total, 5) : null,
+            ];
+        }
+        usort($types, fn ($a, $b) => [$b['uses'], $a['type']] <=> [$a['uses'], $b['type']]);
+
+        return $types;
     }
 
     /**

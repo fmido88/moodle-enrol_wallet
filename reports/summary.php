@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Wallet summary: the money by month and by source in a period, and what the site owes now.
+ * Wallet summary: the money by month, source and course and the used coupons in a period, and what the site owes now.
  *
  * @package    enrol_wallet
  * @copyright  2026 Mohammad Farouk <phun.for.physics@gmail.com>
@@ -24,6 +24,7 @@
 
 use enrol_wallet\form\summary_form;
 use enrol_wallet\local\config;
+use enrol_wallet\local\coupons\types\base as coupon_type;
 use enrol_wallet\local\reports\ledger;
 use enrol_wallet\local\urls\reports;
 use enrol_wallet\local\utils\timedate;
@@ -88,7 +89,25 @@ $columns = [
         'taken'  => get_string('summary_taken', 'enrol_wallet'),
         'number' => get_string('summary_number', 'enrol_wallet'),
     ],
+    'courses' => [
+        'course'   => get_string('course'),
+        'paid'     => get_string('summary_paid', 'enrol_wallet'),
+        'payments' => get_string('summary_payments', 'enrol_wallet'),
+        'refunded' => get_string('summary_refunded', 'enrol_wallet'),
+        'refunds'  => get_string('summary_refunds', 'enrol_wallet'),
+        'net'      => get_string('summary_net', 'enrol_wallet'),
+    ],
 ];
+
+if (has_capability('enrol/wallet:viewcoupon', $context)) {
+    $columns['coupons'] = [
+        'type'    => get_string('coupon_type', 'enrol_wallet'),
+        'uses'    => get_string('summary_uses', 'enrol_wallet'),
+        'coupons' => get_string('summary_couponcodes', 'enrol_wallet'),
+        'users'   => get_string('users'),
+        'added'   => get_string('summary_couponadded', 'enrol_wallet'),
+    ];
+}
 
 if ($showowed) {
     $columns['owed'] = [
@@ -118,6 +137,28 @@ $getrows = function (string $name) use (&$start, &$end): array {
         case 'sources':
             foreach (ledger::get_by_source($start, $end) as $source => $figures) {
                 $rows[] = ['source' => ledger::get_source_name($source)] + $figures;
+            }
+            break;
+
+        case 'courses':
+            $courses = ledger::get_by_course($start, $end);
+            $names = $DB->get_records_list('course', 'id', array_column($courses, 'courseid'), '', 'id, fullname');
+
+            foreach ($courses as $figures) {
+                $course = $names[$figures['courseid']] ?? null;
+                unset($figures['courseid']);
+                $rows[] = [
+                    'course' => $course
+                        ? format_string($course->fullname, true, ['context' => context_course::instance($course->id)])
+                        : get_string('summary_deletedcourse', 'enrol_wallet'),
+                ] + $figures;
+            }
+            break;
+
+        case 'coupons':
+            foreach (ledger::get_by_coupon_type($start, $end) as $figures) {
+                $class = coupon_type::get_class_name_from_type($figures['type']);
+                $rows[] = ['type' => $class ? $class::get_visible_name() : s($figures['type'])] + $figures;
             }
             break;
 
@@ -167,7 +208,13 @@ if ($valid) {
     $headings = [
         'months'  => get_string('summary_bymonth', 'enrol_wallet'),
         'sources' => get_string('summary_bysource', 'enrol_wallet'),
+        'courses' => get_string('summary_bycourse', 'enrol_wallet'),
+        'coupons' => get_string('summary_bycoupon', 'enrol_wallet'),
         'owed'    => get_string('summary_owed', 'enrol_wallet'),
+    ];
+    $notes = [
+        'courses' => get_string('summary_bycourse_desc', 'enrol_wallet'),
+        'coupons' => get_string('summary_bycoupon_desc', 'enrol_wallet'),
     ];
 
     foreach ($columns as $name => $heads) {
@@ -180,12 +227,16 @@ if ($valid) {
             continue;
         }
 
+        if (isset($notes[$name])) {
+            echo html_writer::tag('p', $notes[$name], ['class' => 'text-muted']);
+        }
+
         $htmltable = new html_table();
         $htmltable->head = array_values($heads);
 
         foreach ($rows as $row) {
             $htmltable->data[] = array_values(array_map(
-                fn ($value) => is_float($value) ? format_float($value, 2) : $value,
+                fn ($value) => is_float($value) ? format_float($value, 2) : ($value ?? '-'),
                 $row
             ));
         }

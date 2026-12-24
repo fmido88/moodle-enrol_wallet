@@ -89,6 +89,82 @@ final class ledger_test extends \advanced_testcase {
     }
 
     /**
+     * The payments and the refunds of each course, those of a deleted instance are kept in one row.
+     */
+    public function test_by_course(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $user = $generator->create_user();
+        $gone = $generator->create_user();
+        $first = $generator->create_course();
+        $second = $generator->create_course();
+        $firstid = $DB->insert_record('enrol', ['enrol' => 'wallet', 'courseid' => $first->id]);
+        $time = make_timestamp(2026, 1, 10);
+
+        $this->add_row($user->id, 'debit', 100, $time, balance_op::D_ENROL_INSTANCE, $firstid);
+        $this->add_row($user->id, 'debit', 50, $time, balance_op::D_ENROL_COURSE, $first->id);
+        $this->add_row($user->id, 'credit', 80, $time, balance_op::C_UNENROL, $firstid);
+        // Only a refund: the payment was before the period.
+        $this->add_row($user->id, 'debit', 200, make_timestamp(2025, 12, 1), balance_op::D_ENROL_COURSE, $second->id);
+        $secondid = $DB->insert_record('enrol', ['enrol' => 'wallet', 'courseid' => $second->id]);
+        $this->add_row($user->id, 'credit', 25, $time, balance_op::C_ROLLBACK, $secondid);
+        // The enrolment method is deleted.
+        $this->add_row($user->id, 'debit', 10, $time, balance_op::D_ENROL_INSTANCE, $secondid + 1000);
+        // Not an enrolment.
+        $this->add_row($user->id, 'credit', 7, $time, balance_op::C_ROLLBACK, 0);
+        $this->add_row($user->id, 'debit', 7, $time, balance_op::USER, $firstid);
+        $this->add_row($gone->id, 'debit', 500, $time, balance_op::D_ENROL_INSTANCE, $firstid);
+        delete_user($gone);
+
+        $courses = ledger::get_by_course($time, $time);
+
+        $this->assertEquals([$first->id, 0, $second->id], array_column($courses, 'courseid'));
+        $this->assertEquals([150, 10, 0], array_column($courses, 'paid'));
+        $this->assertSame([2, 1, 0], array_column($courses, 'payments'));
+        $this->assertEquals([80, 0, 25], array_column($courses, 'refunded'));
+        $this->assertSame([1, 0, 1], array_column($courses, 'refunds'));
+        $this->assertEquals([70, 10, -25], array_column($courses, 'net'));
+    }
+
+    /**
+     * Only the coupons that add money to the wallet have an amount.
+     */
+    public function test_by_coupon_type(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $first = $this->getDataGenerator()->create_user();
+        $second = $this->getDataGenerator()->create_user();
+        $time = make_timestamp(2026, 1, 10);
+        $uses = [
+            ['ONE', 'fixed', 50, $first->id, $time],
+            ['ONE', 'fixed', 50, $second->id, $time],
+            ['TWO', 'fixed', 20, $first->id, $time],
+            ['HALF', 'percent', 50, $first->id, $time],
+            ['OLD', 'type_no_more', 5, $first->id, $time],
+            ['ONE', 'fixed', 50, $first->id, make_timestamp(2026, 1, 11)],
+        ];
+
+        foreach ($uses as [$code, $type, $value, $userid, $timeused]) {
+            $DB->insert_record('enrol_wallet_coupons_usage', [
+                'code'     => $code,
+                'type'     => $type,
+                'value'    => $value,
+                'userid'   => $userid,
+                'timeused' => $timeused,
+            ]);
+        }
+
+        $this->assertEquals([
+            ['type' => 'fixed', 'uses' => 3, 'coupons' => 2, 'users' => 2, 'added' => 120],
+            ['type' => 'percent', 'uses' => 1, 'coupons' => 1, 'users' => 1, 'added' => null],
+            ['type' => 'type_no_more', 'uses' => 1, 'coupons' => 1, 'users' => 1, 'added' => null],
+        ], ledger::get_by_coupon_type($time, $time));
+    }
+
+    /**
      * The period must be in order and not too long.
      */
     public function test_check_range(): void {
@@ -165,8 +241,9 @@ final class ledger_test extends \advanced_testcase {
      * @param float       $amount
      * @param int         $time
      * @param string|null $opby
+     * @param int         $thingid
      */
-    private function add_row(int $userid, string $type, float $amount, int $time, ?string $opby): void {
+    private function add_row(int $userid, string $type, float $amount, int $time, ?string $opby, int $thingid = 0): void {
         global $DB;
 
         $DB->insert_record('enrol_wallet_transactions', [
@@ -174,6 +251,7 @@ final class ledger_test extends \advanced_testcase {
             'type'        => $type,
             'amount'      => $amount,
             'opby'        => $opby,
+            'thingid'     => $thingid,
             'timecreated' => $time,
         ]);
     }
