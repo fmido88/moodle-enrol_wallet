@@ -35,7 +35,7 @@ Feature: Charge the wallet of a user
     And I click on "Undo" "link" in the "Welcome bonus" "table_row"
     And I should see "100.00 will be taken from this balance"
     And I set the field "Reason" to "Wrong student"
-    And I press "Undo"
+    And I click on "Confirm" "button" in the "Undo a transaction or clear a debt" "dialogue"
     And I should see "is undone"
     And I should see "Undone" in the "Welcome bonus" "table_row"
     And the wallet balance of "student1" should be "0"
