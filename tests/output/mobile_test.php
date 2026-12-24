@@ -122,6 +122,8 @@ final class mobile_test extends \advanced_testcase {
         $this->assertStringContainsString('Credit number 21.', $first);
         $this->assertStringNotContainsString('Credit number 1.', $first);
         $this->assertStringContainsString('{page: 1 }', $first);
+        // The sign of an amount stays before the number in a right to left language.
+        $this->assertStringContainsString('<bdi dir="ltr">+21.00 EGP</bdi>', $first);
 
         $second = $this->get_wallet_page(['page' => 1]);
         $this->assertStringContainsString('Credit number 1.', $second);

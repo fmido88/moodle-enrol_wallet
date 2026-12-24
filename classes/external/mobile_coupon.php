@@ -37,7 +37,7 @@ class mobile_coupon extends external_api {
      */
     public static function execute_parameters(): external_function_parameters {
         return new external_function_parameters([
-            'coupon' => new external_value(PARAM_TEXT, 'The code of the coupon'),
+            'coupon' => new external_value(PARAM_RAW, 'The code of the coupon'),
         ]);
     }
 
@@ -57,13 +57,13 @@ class mobile_coupon extends external_api {
     }
 
     /**
-     * Return values.
+     * Return values. The texts are plain and can have any character, the script of the app escapes them.
      * @return external_single_structure
      */
     public static function execute_returns(): external_single_structure {
         return new external_single_structure([
             'status'  => new external_value(PARAM_BOOL, 'If the money of the coupon is in the wallet'),
-            'message' => new external_value(PARAM_TEXT, 'What to tell the user'),
+            'message' => new external_value(PARAM_RAW, 'What to tell the user'),
         ]);
     }
 }

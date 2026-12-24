@@ -234,7 +234,7 @@ final class mobile_enrol_test extends externallib_advanced_testcase {
         config::make()->mobile_coupons = 1;
         $this->assertTrue($this->quote()['coupons']);
 
-        foreach (['nothing', 'gift'] as $code) {
+        foreach (['not<b>hing', 'not&lt;b&gt;hing', 'gift'] as $code) {
             $quote = $this->quote($code);
             $this->assertNotEmpty($quote['couponerror']);
             $this->assertEquals(80, $quote['costafter']);

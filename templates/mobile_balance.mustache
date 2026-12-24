@@ -35,16 +35,16 @@
         <ion-icon name="fas-wallet" slot="start" aria-hidden="true"></ion-icon>
         <ion-label>
             <p>{{#str}}totalbalance, enrol_wallet{{/str}}</p>
-            <p class="item-heading"><strong>{{total}}</strong></p>
+            <p class="item-heading"><strong><bdi dir="ltr">{{total}}</bdi></strong></p>
         </ion-label>
     </ion-item>
     <ion-item class="ion-text-wrap">
         <ion-label>{{#str}}totalrefundable, enrol_wallet{{/str}}</ion-label>
-        <ion-note slot="end">{{refundable}}</ion-note>
+        <ion-note slot="end"><bdi dir="ltr">{{refundable}}</bdi></ion-note>
     </ion-item>
     <ion-item class="ion-text-wrap">
         <ion-label>{{#str}}totalnonrefundable, enrol_wallet{{/str}}</ion-label>
-        <ion-note slot="end">{{nonrefundable}}</ion-note>
+        <ion-note slot="end"><bdi dir="ltr">{{nonrefundable}}</bdi></ion-note>
     </ion-item>
     {{#hascategories}}
     <ion-item-divider>
@@ -52,12 +52,12 @@
     </ion-item-divider>
     <ion-item class="ion-text-wrap">
         <ion-label>{{#str}}mobile_mainbalance, enrol_wallet{{/str}}</ion-label>
-        <ion-note slot="end">{{main}}</ion-note>
+        <ion-note slot="end"><bdi dir="ltr">{{main}}</bdi></ion-note>
     </ion-item>
     {{#categories}}
     <ion-item class="ion-text-wrap">
         <ion-label>{{name}}</ion-label>
-        <ion-note slot="end">{{total}}</ion-note>
+        <ion-note slot="end"><bdi dir="ltr">{{total}}</bdi></ion-note>
     </ion-item>
     {{/categories}}
     {{/hascategories}}

@@ -42,7 +42,7 @@ class mobile_quote extends external_api {
     public static function execute_parameters(): external_function_parameters {
         return new external_function_parameters([
             'instanceid' => new external_value(PARAM_INT, 'The id of the wallet enrolment instance'),
-            'coupon'     => new external_value(PARAM_TEXT, 'The code of a discount coupon', VALUE_DEFAULT, ''),
+            'coupon'     => new external_value(PARAM_RAW, 'The code of a discount coupon', VALUE_DEFAULT, ''),
         ]);
     }
 
@@ -97,12 +97,12 @@ class mobile_quote extends external_api {
     }
 
     /**
-     * Return values.
+     * Return values. The texts are plain and can have any character, the script of the app escapes them.
      * @return external_single_structure
      */
     public static function execute_returns(): external_single_structure {
         return new external_single_structure([
-            'coursename'    => new external_value(PARAM_TEXT, 'The name of the course'),
+            'coursename'    => new external_value(PARAM_RAW, 'The name of the course'),
             'cost'          => new external_value(PARAM_FLOAT, 'The price before discount'),
             'costafter'     => new external_value(PARAM_FLOAT, 'The price after discount'),
             'costtext'      => new external_value(PARAM_TEXT, 'The price before discount with the currency'),
@@ -110,9 +110,9 @@ class mobile_quote extends external_api {
             'balancetext'   => new external_value(PARAM_TEXT, 'The balance that can pay for this course, with the currency'),
             'canenrol'      => new external_value(PARAM_BOOL, 'If the user can enrol now'),
             'lowbalance'    => new external_value(PARAM_BOOL, 'If only the balance prevents the enrolment'),
-            'message'       => new external_value(PARAM_TEXT, 'Why the user cannot enrol, or empty'),
+            'message'       => new external_value(PARAM_RAW, 'Why the user cannot enrol, or empty'),
             'coupons'       => new external_value(PARAM_BOOL, 'If a discount coupon can be typed in the app'),
-            'couponerror'   => new external_value(PARAM_TEXT, 'Why the coupon was refused, or empty'),
+            'couponerror'   => new external_value(PARAM_RAW, 'Why the coupon was refused, or empty'),
             'topupurl'      => new external_value(PARAM_URL, 'The wallet page of the site, empty if the app must not link to it'),
         ]);
     }

@@ -43,7 +43,7 @@ class mobile_enrol extends external_api {
         return new external_function_parameters([
             'instanceid'   => new external_value(PARAM_INT, 'The id of the wallet enrolment instance'),
             'expectedcost' => new external_value(PARAM_FLOAT, 'The price after discount that the user confirmed'),
-            'coupon'       => new external_value(PARAM_TEXT, 'The code of a discount coupon', VALUE_DEFAULT, ''),
+            'coupon'       => new external_value(PARAM_RAW, 'The code of a discount coupon', VALUE_DEFAULT, ''),
         ]);
     }
 
@@ -133,7 +133,7 @@ class mobile_enrol extends external_api {
     public static function execute_returns(): external_single_structure {
         return new external_single_structure([
             'status'  => new external_value(PARAM_BOOL, 'If the user is enrolled'),
-            'message' => new external_value(PARAM_TEXT, 'Why the user was not enrolled, or empty'),
+            'message' => new external_value(PARAM_RAW, 'Why the user was not enrolled, or empty'),
         ]);
     }
 }

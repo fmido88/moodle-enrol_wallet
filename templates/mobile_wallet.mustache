@@ -65,9 +65,9 @@
         <ion-label>
             <p class="item-heading">{{description}}{{^description}}{{type}}{{/description}}</p>
             <p>{{time}}</p>
-            <p>{{#str}}balance, enrol_wallet{{/str}}: {{balance}}</p>
+            <p>{{#str}}balance, enrol_wallet{{/str}}: <bdi dir="ltr">{{balance}}</bdi></p>
         </ion-label>
-        <ion-note slot="end" color="{{#credit}}success{{/credit}}{{^credit}}danger{{/credit}}">{{amount}}</ion-note>
+        <ion-note slot="end" color="{{#credit}}success{{/credit}}{{^credit}}danger{{/credit}}"><bdi dir="ltr">{{amount}}</bdi></ion-note>
     </ion-item>
     {{/transactions}}
     {{^hastransactions}}

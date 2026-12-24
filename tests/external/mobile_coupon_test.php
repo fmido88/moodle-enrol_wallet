@@ -122,7 +122,7 @@ final class mobile_coupon_test extends \advanced_testcase {
         $this->assertFalse($discount['status']);
         $this->assertSame(get_string('mobile_couponisdiscount', 'enrol_wallet'), $discount['message']);
 
-        foreach (['OLD', 'NOTHING', ''] as $code) {
+        foreach (['OLD', 'NO<b>THING', 'NO&lt;b&gt;THING', ''] as $code) {
             $result = $this->use_coupon($code);
             $this->assertFalse($result['status'], $code);
             $this->assertNotEmpty($result['message'], $code);
