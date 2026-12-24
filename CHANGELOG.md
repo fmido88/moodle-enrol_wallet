@@ -1,6 +1,9 @@
 # Wallet Enrollment for Moodle #
 ==========
 ## V 6.4.0 ##
+- New page "Wallet summary" for managers: the opening and closing balance, the money added and taken and the number of transactions by month, the same by source, and what the site owes now by category. Each table can be downloaded.
+- The transactions report has a new "Source" column and filter for managers.
+- New page "Balance check" for managers: the users whose transactions do not give their stored balance. It changes nothing.
 - New wallet dashboard: the total of all wallets, the refundable part, debts, users with a balance, the activity of the last 30 days, and the links of all management pages in groups. It replaces the list "Extra by wallet enrollments" in the site administration.
 - New page "Move balance between categories" in the dashboard: move money of a user from one balance to another, also from a deleted category, or change it between refundable and non-refundable. A reason is required, both sides are in the transactions, and the total does not change.
 - Moodle app: a wallet page in the main menu with the balance, the balance of each category and the transactions.

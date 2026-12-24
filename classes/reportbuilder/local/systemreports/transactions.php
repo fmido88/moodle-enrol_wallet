@@ -71,11 +71,13 @@ class transactions extends system_report {
         $this->add_column_from_entity($tentity->get_entity_name() . ':id');
         !$canviewall || $this->add_column_from_entity($userentity->get_entity_name() . ':fullnamewithlink');
         $this->add_column_from_entity($categoryentity->get_entity_name() . ':namewithlink');
-        $this->add_columns_from_entity($tentity->get_entity_name(), [], ['id']);
+        // Where the money came from or went to is for the managers only.
+        $managersonly = $canviewall ? [] : ['opby'];
+        $this->add_columns_from_entity($tentity->get_entity_name(), [], ['id', ...$managersonly]);
 
         !$canviewall || $this->add_filter_from_entity($userentity->get_entity_name() . ':userselect');
         $this->add_filter_from_entity($categoryentity->get_entity_name() . ':name');
-        $this->add_filters_from_entity($tentity->get_entity_name());
+        $this->add_filters_from_entity($tentity->get_entity_name(), [], $managersonly);
 
         $this->add_condition_from_entity($userentity->get_entity_name() . ':userselect');
 

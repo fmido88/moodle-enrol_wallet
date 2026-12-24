@@ -191,6 +191,8 @@ class dashboard implements renderable, templatable {
                 ['movebalance', manage::MOVE_BALANCE, $ismoodle && $can('creditdebit')],
                 ['balances', reports::BALANCES, $can('viewotherbalance')],
                 ['transactions', reports::TRANSACTIONS, $can('transaction')],
+                ['summary_report', reports::SUMMARY, $can('transaction')],
+                ['reconciliation_report', reports::RECONCILIATION, $ismoodle && $can('viewotherbalance', 'transaction')],
             ],
             'coupons' => [
                 ['coupon_generation', manage::GENERATE_COUPON, $ismoodle && $can('createcoupon')],

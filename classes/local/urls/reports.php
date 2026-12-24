@@ -35,4 +35,8 @@ enum reports: string {
     case TRANSACTIONS = 'reports/transaction.php';
     // Balance report.
     case BALANCES = 'reports/balances.php';
+    // Money by month and source, and what is owed now.
+    case SUMMARY = 'reports/summary.php';
+    // Balances that do not match the transactions.
+    case RECONCILIATION = 'reports/reconciliation.php';
 }
