@@ -112,6 +112,35 @@ final class other_category_courses_offer_test extends \advanced_testcase {
     }
 
     /**
+     * Two enrolments in one course are one course.
+     *
+     * @covers ::get_user_courses_count
+     */
+    public function test_get_user_courses_count(): void {
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $category = $generator->create_category();
+        $child = $generator->create_category(['parent' => $category->id]);
+        $first = $generator->create_course(['category' => $category->id]);
+        $second = $generator->create_course(['category' => $child->id]);
+        $user = $generator->create_user();
+
+        $instances = array_filter(enrol_get_instances($first->id, false), fn ($instance) => $instance->enrol === 'self');
+        enrol_get_plugin('self')->update_status(reset($instances), ENROL_INSTANCE_ENABLED);
+        $generator->enrol_user($user->id, $first->id);
+        $generator->enrol_user($user->id, $first->id, null, 'self');
+        $this->assertSame(1, other_category_courses_offer::get_user_courses_count($category->id, $user->id, false));
+
+        $generator->enrol_user($user->id, $second->id, null, 'manual', 0, 0, ENROL_USER_SUSPENDED);
+        $this->assertSame(2, other_category_courses_offer::get_user_courses_count($category->id, $user->id, false));
+        $this->assertSame(1, other_category_courses_offer::get_user_courses_count($category->id, $user->id, true));
+        $this->assertSame(
+            1,
+            other_category_courses_offer::get_user_courses_count($category->id, $user->id, false, [$first->id])
+        );
+    }
+
+    /**
      * Test other_category_courses_offer::add_form_element() creates category/courses group.
      *
      * @covers ::add_form_element
