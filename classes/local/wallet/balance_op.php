@@ -1226,11 +1226,13 @@ class balance_op extends balance {
         $unknownerror = get_string('error');
 
         // Debit the sender.
-        $this->transferdesc = get_string($fee > 0 ? 'transferout_fee_desc' : 'transferout_desc', 'enrol_wallet', [
+        $desc = get_string($fee > 0 ? 'transferout_fee_desc' : 'transferout_desc', 'enrol_wallet', [
             'amount' => mobile::format_amount($credit),
             'user'   => fullname($receiver),
             'fee'    => mobile::format_amount($fee),
         ]);
+
+        $this->transferdesc = $desc;
 
         try {
             $debited = $this->debit($debit, self::USER, $receiver->id);
@@ -1245,12 +1247,6 @@ class balance_op extends balance {
 
         $this->get_free_cut();
         // Credit the receiver.
-        $a = [
-            'fee'      => $fee,
-            'amount'   => $credit,
-            'receiver' => fullname($receiver),
-        ];
-        $desc = get_string('transferop_desc', 'enrol_wallet', $a);
         $op = new self($receiver->id, $catid);
         $done = false;
 

@@ -24,7 +24,7 @@ Feature: Transfer wallet balance to another user
     When I set the field "Email address" to "student2@example.com"
     And I set the field "Amount" to "30"
     And I press "Confirm"
-    Then I should see "Transferring a net amount of 30 with a transfer fees 3 to Student Two"
+    Then I should see "to Student Two, with a transfer fee of 3.00"
     And the wallet balance of "student1" should be "67"
     And the wallet balance of "student2" should be "30"
 

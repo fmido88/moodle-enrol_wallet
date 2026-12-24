@@ -26,6 +26,6 @@ const loadedAt = Date.now();
 // The app calls this each time the page is displayed.
 this.ionViewWillEnter = () => {
     if ((window.enrolWalletChanged || 0) > loadedAt) {
-        context.refreshContent(false);
+        refreshPage();
     }
 };

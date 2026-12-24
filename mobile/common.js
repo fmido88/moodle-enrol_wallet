@@ -24,6 +24,22 @@
 
 const context = this;
 
+// The app draws a page again only after code that runs in its zone, and "await" in a script of a plugin leaves the zone.
+const appZone = window.Zone ? window.Zone.current : null;
+
+/**
+ * Load the content of this page again, and draw it at once.
+ */
+const refreshPage = () => {
+    const refresh = () => context.refreshContent(false);
+
+    if (appZone) {
+        appZone.run(refresh);
+    } else {
+        refresh();
+    }
+};
+
 /**
  * Escape a text for the message of an alert.
  *

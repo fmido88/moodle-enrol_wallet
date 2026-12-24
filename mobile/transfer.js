@@ -102,13 +102,14 @@ this.walletTransfer = async() => {
         if (outcome.status) {
             await forgetBalance();
             // The form is empty again and shows the new balance.
-            context.refreshContent(false);
+            refreshPage();
         }
     } catch (error) {
         if (sent) {
             // No answer does not mean that nothing was sent: the server may have finished after the connection was lost.
             await forgetBalance();
-            context.CoreDomUtilsProvider.showAlert('', escapeText(text('transfererror')));
+            context.CoreDomUtilsProvider.showAlert('', escapeText(text('transfernoanswer')));
+            refreshPage();
 
             return;
         }

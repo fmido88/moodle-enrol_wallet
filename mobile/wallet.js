@@ -63,7 +63,7 @@ this.walletUseCoupon = async() => {
 
         if (outcome.status) {
             await forgetBalance();
-            context.refreshContent(false);
+            refreshPage();
         }
     } catch (error) {
         context.CoreDomUtilsProvider.showErrorModalDefault(error, text('couponerror'));

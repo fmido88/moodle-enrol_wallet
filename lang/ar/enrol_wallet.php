@@ -547,6 +547,7 @@ $string['mobile_transfererror'] = 'لم يكتمل التحويل. راجع رص
 $string['mobile_transferfeereceiver'] = 'توجد رسوم {$a}%، تُخصم مما يصل إلى المستلم.';
 $string['mobile_transferfeesender'] = 'توجد رسوم {$a}%، تُخصم من محفظتك مع المبلغ.';
 $string['mobile_transferfrom'] = 'من';
+$string['mobile_transfernoanswer'] = 'لم يصل رد. ربما تم التحويل: راجع رصيدك قبل المحاولة مرة أخرى.';
 $string['mobile_transferrepeated'] = 'لقد أرسلت هذا المبلغ إلى هذا المستخدم منذ لحظات. لإرساله مرة أخرى انتظر دقيقة واحدة.';
 $string['mobile_transfersend'] = 'إرسال';
 $string['mobile_weblink'] = 'رابط إلى الموقع';
@@ -906,7 +907,6 @@ $string['transferfee_from_desc'] = 'اختر كيفية خصم الرسوم.<br>
 من المرسل: يعني تحويل المبلغ بالكامل وخصم رصيد إضافي من المرسل.<br>
 من المرسل إليه: يعني أن المبلغ المحول للمستلم أقل من المبلغ المرسل بالرسوم.';
 $string['transferin_desc'] = 'استلام {$a->amount} من {$a->user}';
-$string['transferop_desc'] = 'تحويل مبلغ صافي قدره {$a->amount} مع رسوم تحويل {$a->fee} إلى {$a->receiver}';
 $string['transferout_desc'] = 'إرسال {$a->amount} إلى {$a->user}';
 $string['transferout_fee_desc'] = 'إرسال {$a->amount} إلى {$a->user}، مع رسوم تحويل {$a->fee}';
 $string['transferpage'] = 'تحويل الرصيد';

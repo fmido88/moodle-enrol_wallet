@@ -142,7 +142,8 @@ class mobile {
             'minimum'       => $minimum > 0 ? get_string('mintransfer', 'enrol_wallet', helper::format_amount($minimum)) : '',
         ];
         $script = helper::get_script(['/enrol/wallet/mobile/transfer.js'], [
-            'transfercredit', 'transferdebit', 'transferempty', 'transfererror', 'transfersend',
+            'transfercredit', 'transferdebit', 'transferempty', 'transfererror', 'transfernoanswer',
+            'transfersend',
         ], ['transfertitle' => get_string('transferpage', 'enrol_wallet')]);
         $page = helper::page($OUTPUT->render_from_template('enrol_wallet/mobile_transfer', $data), $script);
         $page['otherdata'] = ['email' => '', 'amount' => '', 'category' => '0'];

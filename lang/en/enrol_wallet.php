@@ -544,6 +544,7 @@ $string['mobile_transfererror'] = 'The transfer could not be completed. Check yo
 $string['mobile_transferfeereceiver'] = 'There is a fee of {$a}%, taken from what the receiver gets.';
 $string['mobile_transferfeesender'] = 'There is a fee of {$a}%, taken from your wallet with the amount.';
 $string['mobile_transferfrom'] = 'From';
+$string['mobile_transfernoanswer'] = 'There was no answer. The transfer may have been done: check your balance before you try again.';
 $string['mobile_transferrepeated'] = 'You sent this amount to this user a moment ago. To send it again, wait one minute.';
 $string['mobile_transfersend'] = 'Send';
 $string['mobile_weblink'] = 'Link to the website';
@@ -908,7 +909,6 @@ $string['transferfee_from_desc'] = 'Select how the fees get deducted.<br>
 From sender: means that amount completely transferred and extra credit deducted from the sender.<br>
 From receiver: means that the amount transferred to the receiver less than the sent amount by the fees.';
 $string['transferin_desc'] = 'Received {$a->amount} from {$a->user}';
-$string['transferop_desc'] = 'Transferring a net amount of {$a->amount} with a transfer fees {$a->fee} to {$a->receiver}';
 $string['transferout_desc'] = 'Sent {$a->amount} to {$a->user}';
 $string['transferout_fee_desc'] = 'Sent {$a->amount} to {$a->user}, with a transfer fee of {$a->fee}';
 $string['transferpage'] = 'Transfer balance';
