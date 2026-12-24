@@ -1313,4 +1313,30 @@ final class balance_op_test extends \advanced_testcase {
             $this->assertDebuggingNotCalled();
         }
     }
+
+    /**
+     * Reading a balance has no lock, so it must not write: it would put old numbers over an operation of another request.
+     * @covers \enrol_wallet\local\wallet\balance::__construct
+     */
+    public function test_reading_does_not_write(): void {
+        global $DB;
+        $this->resetAfterTest();
+        config::make()->catbalance = 1;
+        $user = $this->getDataGenerator()->create_user();
+        $category = $this->getDataGenerator()->create_category();
+        (new balance_op($user->id))->credit(100);
+        (new balance_op($user->id, $category->id))->credit(30);
+
+        $writes = $DB->perf_get_writes();
+        $balance = new balance($user->id, $category->id);
+        $this->assertEquals(130, $balance->get_valid_balance());
+        $this->assertEquals(100, (new balance_op($user->id, balance::MAIN_ONLY))->get_valid_balance());
+        $this->assertEquals($writes, $DB->perf_get_writes());
+
+        // The object that was read before still starts from the numbers of the database.
+        $old = new balance_op($user->id, balance::MAIN_ONLY);
+        (new balance_op($user->id, balance::MAIN_ONLY))->credit(5);
+        $old->credit(5);
+        $this->assertEquals(110, (new balance($user->id, balance::MAIN_ONLY))->get_valid_balance());
+    }
 }
