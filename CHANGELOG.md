@@ -1,5 +1,9 @@
 # Wallet Enrollment for Moodle #
 ==========
+## V 6.3.2 ##
+- Reading a balance does not save it again. A page opened while a payment was being saved could write the old balance over the new one, so the payment, or the price of a course, was lost from the balance although it was in the transactions.
+- Two pages opened together by a user without a wallet yet no longer fail with a database error.
+
 ## V 6.3.1 ##
 - Security: the web service `enrol_wallet_get_user_balance` returned the balance of any user to any logged in user. It now needs the capability `enrol/wallet:viewotherbalance` for the balance of others.
 - Two requests of the same user for the same course at the same moment (two devices, or a repeated web service request) are charged once. The second one finds the user enrolled and does nothing.

@@ -24,11 +24,11 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-$plugin->version = 2026122303;
+$plugin->version = 2026122303.01;
 $plugin->requires = 2025041400; // Require moodle 5.0 .
 $plugin->supported = [500, 503];
 $plugin->component = 'enrol_wallet';
-$plugin->release = '6.3.1';
+$plugin->release = '6.3.2';
 $plugin->maturity = MATURITY_STABLE;
 $plugin->dependencies = [
     'enrol_manual' => ANY_VERSION,

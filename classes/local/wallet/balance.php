@@ -143,7 +143,9 @@ class balance {
 
         $this->set_balance_details();
 
-        $this->update();
+        // Reading a balance must not save it again: this has no lock, so it would write old numbers over an operation
+        // that another request makes at the same time. Only the balance that came from WordPress is copied here.
+        $this->update($this->source != self::MOODLE);
     }
 
     /**
@@ -276,7 +278,17 @@ class balance {
             $record->catid = 0;
             $record->timecreated = timedate::time();
             $record->timemodified = timedate::time();
-            $record->id = $DB->insert_record(self::BALANCE_T, $record);
+
+            try {
+                $record->id = $DB->insert_record(self::BALANCE_T, $record);
+            } catch (\dml_write_exception $e) {
+                // Another request of the same user has just created it.
+                $record = $DB->get_record(self::BALANCE_T, ['userid' => $userid, 'catid' => 0]);
+
+                if (!$record) {
+                    throw $e;
+                }
+            }
         }
         $this->recordid = $record->id;
 
@@ -308,7 +320,10 @@ class balance {
         $record->catid = 0;
 
         if (empty($this->recordid)) {
-            unset($record->id);
+            $this->recordid = $DB->get_field(self::BALANCE_T, 'id', ['userid' => $this->userid, 'catid' => 0]);
+        }
+
+        if (empty($this->recordid)) {
             $record->userid = $this->userid;
             $record->timecreated = timedate::time();
             $this->recordid = $DB->insert_record(self::BALANCE_T, $record);
