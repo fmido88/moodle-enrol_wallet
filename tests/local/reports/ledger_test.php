@@ -143,7 +143,7 @@ final class ledger_test extends \advanced_testcase {
             ['ONE', 'fixed', 50, $second->id, $time],
             ['TWO', 'fixed', 20, $first->id, $time],
             ['HALF', 'percent', 50, $first->id, $time],
-            ['OLD', 'type_no_more', 5, $first->id, $time],
+            ['OLD', 'unknown', 5, $first->id, $time],
             ['ONE', 'fixed', 50, $first->id, make_timestamp(2026, 1, 11)],
         ];
 
@@ -160,7 +160,7 @@ final class ledger_test extends \advanced_testcase {
         $this->assertEquals([
             ['type' => 'fixed', 'uses' => 3, 'coupons' => 2, 'users' => 2, 'added' => 120],
             ['type' => 'percent', 'uses' => 1, 'coupons' => 1, 'users' => 1, 'added' => null],
-            ['type' => 'type_no_more', 'uses' => 1, 'coupons' => 1, 'users' => 1, 'added' => null],
+            ['type' => 'unknown', 'uses' => 1, 'coupons' => 1, 'users' => 1, 'added' => null],
         ], ledger::get_by_coupon_type($time, $time));
     }
 
