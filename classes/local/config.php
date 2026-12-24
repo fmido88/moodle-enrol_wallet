@@ -215,6 +215,8 @@ class config {
      * @return bool
      */
     public function __isset($name) {
+        $this->init_store();
+
         if (isset($this->store->$name)) {
             return true;
         }
