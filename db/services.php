@@ -74,6 +74,12 @@ $functions = [
         'type'        => 'write',
         'services'    => [MOODLE_OFFICIAL_MOBILE_SERVICE],
     ],
+    'enrol_wallet_mobile_transfer' => [
+        'classname'   => 'enrol_wallet\external\mobile_transfer',
+        'description' => 'Send balance of the current user to another user, for the Moodle app.',
+        'type'        => 'write',
+        'services'    => [MOODLE_OFFICIAL_MOBILE_SERVICE],
+    ],
     'enrol_wallet_get_offer_form_fragment' => [
         'classname'   => 'enrol_wallet\external\offers_form',
         'methodname'  => 'get_form_fragment',

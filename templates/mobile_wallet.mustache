@@ -45,7 +45,8 @@
         "hasnewer": false,
         "newerpage": 0,
         "cancoupon": true,
-        "hasoffers": true
+        "hasoffers": true,
+        "cantransfer": true
     }
 }}
 {{#firstpage}}
@@ -57,6 +58,13 @@
     {{#str}}mobile_couponuse, enrol_wallet{{/str}}
 </ion-button>
 {{/cancoupon}}
+{{#cantransfer}}
+<ion-button expand="block" fill="outline" class="ion-margin" core-site-plugins-new-content
+    component="enrol_wallet" method="mobile_transfer" [args]="{}" title="{{#str}}transferpage, enrol_wallet{{/str}}">
+    <ion-icon name="fas-paper-plane" slot="start" aria-hidden="true"></ion-icon>
+    {{#str}}transferpage, enrol_wallet{{/str}}
+</ion-button>
+{{/cantransfer}}
 {{#hasoffers}}
 <ion-button expand="block" fill="outline" class="ion-margin" core-site-plugins-new-content
     component="enrol_wallet" method="mobile_offers" [args]="{page: 0 }" title="{{#str}}offers, enrol_wallet{{/str}}">

@@ -1,0 +1,67 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template enrol_wallet/mobile_transfer
+
+    Moodle app page: send balance to another user. The app keeps what is typed in CONTENT_OTHERDATA.
+
+    Example context (json):
+    {
+        "balances": [{"id": 0, "name": "Main balance", "amount": "100.00 EGP"}, {"id": 5, "name": "Science", "amount": "50.00 EGP"}],
+        "hascategories": true,
+        "hasreceivers": false,
+        "receivers": [{"email": "child@example.com", "name": "Student One"}],
+        "fee": "There is a fee of 5%, paid by the sender.",
+        "minimum": "The minimum transfer amount is 10"
+    }
+}}
+<ion-list>
+    {{#balances}}
+    <ion-item class="ion-text-wrap">
+        <ion-label>{{name}}</ion-label>
+        <ion-note slot="end"><bdi dir="ltr">{{amount}}</bdi></ion-note>
+    </ion-item>
+    {{/balances}}
+    {{#hasreceivers}}
+    <ion-item>
+        <ion-select label="{{#str}}user{{/str}}" labelPlacement="stacked" interface="action-sheet" [(ngModel)]="CONTENT_OTHERDATA.email">
+            {{#receivers}}<ion-select-option value="{{email}}">{{name}}</ion-select-option>{{/receivers}}
+        </ion-select>
+    </ion-item>
+    {{/hasreceivers}}
+    {{^hasreceivers}}
+    <ion-item>
+        <ion-input type="email" inputmode="email" autocapitalize="off" autocorrect="off" labelPlacement="stacked"
+            label="{{#str}}mobile_transferemail, enrol_wallet{{/str}}" [(ngModel)]="CONTENT_OTHERDATA.email"></ion-input>
+    </ion-item>
+    {{/hasreceivers}}
+    {{#hascategories}}
+    <ion-item>
+        <ion-select label="{{#str}}mobile_transferfrom, enrol_wallet{{/str}}" labelPlacement="stacked" interface="action-sheet"
+            [(ngModel)]="CONTENT_OTHERDATA.category">
+            {{#balances}}<ion-select-option value="{{id}}">{{name}}</ion-select-option>{{/balances}}
+        </ion-select>
+    </ion-item>
+    {{/hascategories}}
+    <ion-item>
+        <ion-input type="text" inputmode="decimal" labelPlacement="stacked" label="{{#str}}amount, enrol_wallet{{/str}}"
+            [(ngModel)]="CONTENT_OTHERDATA.amount"></ion-input>
+    </ion-item>
+    {{#minimum}}<ion-item class="ion-text-wrap"><ion-label><p>{{minimum}}</p></ion-label></ion-item>{{/minimum}}
+    {{#fee}}<ion-item class="ion-text-wrap"><ion-label><p>{{fee}}</p></ion-label></ion-item>{{/fee}}
+</ion-list>
+<ion-button expand="block" class="ion-margin" (click)="walletTransfer()">{{#str}}mobile_transfersend, enrol_wallet{{/str}}</ion-button>

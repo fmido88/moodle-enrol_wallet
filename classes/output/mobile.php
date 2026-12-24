@@ -22,6 +22,7 @@ use enrol_wallet\local\config;
 use enrol_wallet\local\discounts\offers;
 use enrol_wallet\local\urls\pages;
 use enrol_wallet\local\utils\mobile as helper;
+use enrol_wallet\local\utils\mobile_transfer as transfer;
 use enrol_wallet\local\wallet\balance;
 
 /**
@@ -74,12 +75,69 @@ class mobile {
             'newerpage'       => $page - 1,
             'cancoupon'       => $page === 0 && helper::can_use_coupons(),
             'hasoffers'       => $page === 0,
+            'cantransfer'     => $page === 0 && transfer::is_allowed(),
         ];
         $script = $data['cancoupon']
             ? helper::get_script(['/enrol/wallet/mobile/wallet.js'], ['couponapply', 'couponcode', 'couponerror', 'couponuse'])
             : '';
 
         return helper::page($OUTPUT->render_from_template('enrol_wallet/mobile_wallet', $data), $script);
+    }
+
+    /**
+     * The page that sends balance to another user.
+     *
+     * @param  array $args arguments from the app
+     * @return array
+     */
+    public static function mobile_transfer(array $args = []): array {
+        global $OUTPUT;
+
+        if (!transfer::is_allowed()) {
+            throw new moodle_exception('transfer_notenabled', 'enrol_wallet');
+        }
+
+        $balance = new balance();
+        $balances = [[
+            'id'     => 0,
+            'name'   => get_string('mobile_mainbalance', 'enrol_wallet'),
+            'amount' => helper::format_amount((float)$balance->get_main_balance()),
+        ]];
+
+        foreach ($balance->catenabled ? $balance->get_balance_details()->catbalance ?? [] : [] as $id => $unused) {
+            if ($category = core_course_category::get($id, IGNORE_MISSING, true)) {
+                $balances[] = [
+                    'id'     => (int)$id,
+                    'name'   => helper::clean_text($category->get_nested_name(false)),
+                    'amount' => helper::format_amount((float)$balance->get_cat_balance($id)),
+                ];
+            }
+        }
+
+        $config = config::make();
+        $receivers = transfer::get_receivers();
+        $fee = $receivers === null ? (float)$config->transferpercent : 0;
+        $feename = $config->transferfee_from === 'receiver' ? 'mobile_transferfeereceiver' : 'mobile_transferfeesender';
+        $minimum = (float)$config->mintransfer;
+        $data = [
+            'balances'      => $balances,
+            'hascategories' => \count($balances) > 1,
+            'hasreceivers'  => $receivers !== null,
+            'receivers'     => array_map(
+                fn($email, $name) => ['email' => $email, 'name' => helper::clean_text($name)],
+                array_keys($receivers ?? []),
+                $receivers ?? []
+            ),
+            'fee'           => $fee > 0 ? get_string($feename, 'enrol_wallet', $fee) : '',
+            'minimum'       => $minimum > 0 ? get_string('mintransfer', 'enrol_wallet', helper::format_amount($minimum)) : '',
+        ];
+        $script = helper::get_script(['/enrol/wallet/mobile/transfer.js'], [
+            'transfercredit', 'transferdebit', 'transferempty', 'transfererror', 'transfersend',
+        ], ['transfertitle' => get_string('transferpage', 'enrol_wallet')]);
+        $page = helper::page($OUTPUT->render_from_template('enrol_wallet/mobile_transfer', $data), $script);
+        $page['otherdata'] = ['email' => '', 'amount' => '', 'category' => '0'];
+
+        return $page;
     }
 
     /**
