@@ -11,14 +11,16 @@
 - Moodle app: enrol in a course from the app and pay from the wallet, with the price after discount, a confirmation, and an optional discount coupon. Nothing is charged if the price changed after the confirmation.
 - New settings tab "Moodle app": enrol in the app, coupons in the app, and links to the website to top up. All are off by default, check the rules of the app stores before you enable them.
 - A discount coupon with a limited number of uses is used up together with the enrolment. Two students who used its last use at the same moment both got the discount, now the second one is not charged and sees that the coupon is used up.
-- Reading a balance does not save it again. A page opened while a payment was being saved could write the old balance over the new one, so the payment, or the price of a course, was lost from the balance although it was in the transactions.
-- Two pages opened together by a user without a wallet yet no longer fail with a database error.
 - Resetting a balance runs under the same lock as the other operations.
 - Offers based on other courses: "All" counts the courses and not the enrolments, so two enrolments in one course are not enough. The option "active only" was never saved, now it works: tick it again in the offers that need it.
 - Arabic: all strings are translated, and the wrong ones are corrected. The message of an added amount said that it was deducted.
 - Resetting a negative balance saved a transaction with a negative amount, now it is a credit of the debt.
 - The tellers of the top up options no longer call a function that is deprecated on Moodle 5.3.
 - The email link of the referral page has the site name, the gift and the sign up link instead of raw placeholders.
+
+## V 6.3.2 ##
+- Reading a balance does not save it again. A page opened while a payment was being saved could write the old balance over the new one, so the payment, or the price of a course, was lost from the balance although it was in the transactions.
+- Two pages opened together by a user without a wallet yet no longer fail with a database error.
 
 ## V 6.3.1 ##
 - Security: the web service `enrol_wallet_get_user_balance` returned the balance of any user to any logged in user. It now needs the capability `enrol/wallet:viewotherbalance` for the balance of others.
