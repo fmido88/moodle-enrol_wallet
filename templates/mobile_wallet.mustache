@@ -46,7 +46,8 @@
         "newerpage": 0,
         "cancoupon": true,
         "hasoffers": true,
-        "cantransfer": true
+        "cantransfer": true,
+        "canrefer": true
     }
 }}
 {{#firstpage}}
@@ -72,6 +73,13 @@
     {{#str}}offers, enrol_wallet{{/str}}
 </ion-button>
 {{/hasoffers}}
+{{#canrefer}}
+<ion-button expand="block" fill="outline" class="ion-margin" core-site-plugins-new-content
+    component="enrol_wallet" method="mobile_referral" [args]="{}" title="{{#str}}referral_user, enrol_wallet{{/str}}">
+    <ion-icon name="fas-user-plus" slot="start" aria-hidden="true"></ion-icon>
+    {{#str}}referral_user, enrol_wallet{{/str}}
+</ion-button>
+{{/canrefer}}
 <ion-list>
     <ion-item-divider>
         <ion-label><h2>{{#str}}transactions, enrol_wallet{{/str}}</h2></ion-label>

@@ -14,6 +14,7 @@
 - Moodle app: use a coupon that adds money to the wallet from the wallet page.
 - Moodle app: an offers page, opened from the wallet page, with the cashback and the free and discounted courses. The discounts on topping up are there if the links to the website are allowed.
 - Moodle app: send balance to another user from the wallet page, if transfers are enabled on the site and paying from the wallet is allowed in the app. The app shows what will be taken and what the receiver gets before sending.
+- Moodle app: a referral page with the code of the user, buttons to copy the code and the sign up link or share it on WhatsApp, and the past referrals.
 - New settings tab "Moodle app": pay from the wallet in the app, coupons in the app, and links to the website to top up. All are off by default, check the rules of the app stores before you enable them.
 - A discount coupon with a limited number of uses is used up together with the enrolment. Two students who used its last use at the same moment both got the discount, now the second one is not charged and sees that the coupon is used up.
 - PHP 8.2 stopped sometimes with a segmentation fault when the offers page was opened. PHP 8.3 and later were not affected.

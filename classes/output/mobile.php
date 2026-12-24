@@ -18,12 +18,16 @@ namespace enrol_wallet\output;
 
 use core\exception\moodle_exception;
 use core_course_category;
+use core_user;
 use enrol_wallet\local\config;
 use enrol_wallet\local\discounts\offers;
+use enrol_wallet\local\referral\code;
+use enrol_wallet\local\referral\hold;
 use enrol_wallet\local\urls\pages;
 use enrol_wallet\local\utils\mobile as helper;
 use enrol_wallet\local\utils\mobile_transfer as transfer;
 use enrol_wallet\local\wallet\balance;
+use moodle_url;
 
 /**
  * The pages of the wallet in the Moodle app. They only ever show the wallet of the current user.
@@ -76,6 +80,7 @@ class mobile {
             'cancoupon'       => $page === 0 && helper::can_use_coupons(),
             'hasoffers'       => $page === 0,
             'cantransfer'     => $page === 0 && transfer::is_allowed(),
+            'canrefer'        => $page === 0 && self::can_refer(),
         ];
         $script = $data['cancoupon']
             ? helper::get_script(['/enrol/wallet/mobile/wallet.js'], ['couponapply', 'couponcode', 'couponerror', 'couponuse'])
@@ -138,6 +143,87 @@ class mobile {
         $page['otherdata'] = ['email' => '', 'amount' => '', 'category' => '0'];
 
         return $page;
+    }
+
+    /**
+     * Can the current user invite others? Not for parents, as on the website.
+     * @return bool
+     */
+    protected static function can_refer(): bool {
+        global $CFG, $USER;
+        $config = config::make();
+
+        if (!isloggedin() || isguestuser() || empty($config->referral_enabled) || (float)$config->referral_amount <= 0) {
+            return false;
+        }
+
+        if (!file_exists("$CFG->dirroot/auth/parent/auth.php")) {
+            return true;
+        }
+
+        require_once("$CFG->dirroot/auth/parent/auth.php");
+
+        return !(new \auth_plugin_parent())->is_parent($USER);
+    }
+
+    /**
+     * The referral page: the code of the user and the users who signed up with it.
+     *
+     * @param  array $args arguments from the app
+     * @return array
+     */
+    public static function mobile_referral(array $args = []): array {
+        global $OUTPUT, $SITE, $USER;
+
+        if (!self::can_refer()) {
+            throw new moodle_exception('referral_not_enabled', 'enrol_wallet');
+        }
+
+        $config = config::make();
+        $record = code::get_code_record();
+        $amount = helper::format_amount((float)$config->referral_amount);
+        $maximum = (int)$config->referral_max;
+        $remain = max(0, $maximum - $record->usetimes);
+        $url = (new moodle_url('/login/signup.php', ['refcode' => $record->code]))->out(false);
+        $message = get_string('mobile_referralmessage', 'enrol_wallet', [
+            'site'   => helper::clean_text(format_string($SITE->fullname)),
+            'amount' => $amount,
+            'url'    => $url,
+        ]);
+        $gift = hold::get_by_referred($USER->username);
+        $referrals = [];
+
+        foreach (hold::get_records(['referrer' => $USER->id], 'id', 'DESC', 0, self::PERPAGE) as $hold) {
+            $referred = core_user::get_user_by_username($hold->referred);
+            $referrals[] = [
+                'name'     => helper::clean_text($referred ? fullname($referred) : get_string('unknownuser')),
+                'amount'   => helper::format_amount((float)$hold->amount),
+                'time'     => userdate($hold->timecreated, get_string('strftimedate', 'langconfig')),
+                'released' => (bool)$hold->released,
+            ];
+        }
+
+        $data = [
+            'info'         => get_string('mobile_referralinfo', 'enrol_wallet', $amount),
+            'code'         => $record->code,
+            'canshare'     => !$maximum || $remain > 0,
+            'remain'       => $maximum && $remain ? get_string('mobile_referralremain', 'enrol_wallet', $remain) : '',
+            'whatsappurl'  => 'https://wa.me/?text=' . rawurlencode($message),
+            'gift'         => $gift && !$gift->released ? get_string(
+                'mobile_referralgift',
+                'enrol_wallet',
+                helper::format_amount((float)$gift->amount)
+            ) : '',
+            'referrals'    => $referrals,
+            'hasreferrals' => !empty($referrals),
+        ];
+        $script = helper::get_script(
+            ['/enrol/wallet/mobile/referral.js'],
+            [],
+            ['referralcode' => $record->code, 'referralurl' => $url]
+        );
+
+        return helper::page($OUTPUT->render_from_template('enrol_wallet/mobile_referral', $data), $script);
     }
 
     /**

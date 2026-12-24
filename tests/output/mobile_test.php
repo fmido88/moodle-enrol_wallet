@@ -17,6 +17,8 @@
 namespace enrol_wallet\output;
 
 use enrol_wallet\local\config;
+use enrol_wallet\local\referral\code;
+use enrol_wallet\local\referral\hold;
 use enrol_wallet\local\utils\mobile as helper;
 use enrol_wallet\local\wallet\balance_op;
 
@@ -248,5 +250,59 @@ final class mobile_test extends \advanced_testcase {
         $this->assertStringContainsString('const WALLET_STRINGS = {', $result['javascript']);
         $this->assertStringContainsString('enrol_wallet_mobile_enrol', $result['javascript']);
         $this->assertStringNotContainsString('[[mobile_', $result['javascript']);
+    }
+
+    /**
+     * The referral page is there only if it is enabled, and shows only the referrals of the current user.
+     */
+    public function test_referral(): void {
+        $generator = $this->getDataGenerator();
+        $user = $generator->create_user();
+        $friend = $generator->create_user(['firstname' => 'Invited', 'lastname' => 'Friend']);
+        $other = $generator->create_user(['firstname' => 'Someone', 'lastname' => 'Else']);
+        $this->setUser($user);
+        $config = config::make();
+        $config->referral_enabled = 0;
+        $config->referral_amount = 20;
+        $config->referral_max = 2;
+        $hasbutton = fn() => str_contains(mobile::mobile_wallet()['templates'][0]['html'], 'method="mobile_referral"');
+        $this->assertFalse($hasbutton());
+
+        $config->referral_enabled = 1;
+        $this->assertTrue($hasbutton());
+
+        $record = code::get_code_record($user->id);
+        $hold = fn($referrer, $referred) => (new hold(0, (object)[
+            'referrer' => $referrer->id, 'referred' => $referred->username, 'amount' => 20,
+        ]))->create();
+        $hold($user, $friend);
+        $hold($friend, $other);
+
+        $page = mobile::mobile_referral();
+        $html = $page['templates'][0]['html'];
+        $this->assertStringContainsString($record->code, $html);
+        $this->assertStringContainsString('Invited Friend', $html);
+        $this->assertStringNotContainsString('Someone Else', $html);
+        $this->assertStringContainsString(get_string('referral_hold', 'enrol_wallet'), $html);
+        $this->assertStringContainsString(get_string('mobile_referralremain', 'enrol_wallet', 2), $html);
+        $this->assertStringContainsString('refcode%3D' . $record->code, $html);
+        $this->assertStringContainsString('walletCopyReferral', $page['javascript']);
+
+        // The invited user sees the gift that waits.
+        $this->setUser($friend);
+        $gift = get_string('mobile_referralgift', 'enrol_wallet', '20.00 EGP');
+        $this->assertStringContainsString($gift, mobile::mobile_referral()['templates'][0]['html']);
+
+        // No sharing after the limit.
+        $this->setUser($user);
+        $record->usetimes = 2;
+        $record->update();
+        $html = mobile::mobile_referral()['templates'][0]['html'];
+        $this->assertStringNotContainsString('walletCopyReferral', $html);
+        $this->assertStringContainsString(get_string('mobile_referralfull', 'enrol_wallet'), $html);
+
+        $config->referral_enabled = 0;
+        $this->expectException(\moodle_exception::class);
+        mobile::mobile_referral();
     }
 }
