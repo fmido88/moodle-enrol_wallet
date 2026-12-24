@@ -32,5 +32,5 @@ require_once("{$CFG->dirroot}/enrol/wallet/classes/local/utils/settings.php");
 $settingsloader = new settings($plugininfo);
 $settings = $settingsloader->load_all($ADMIN);
 
-// Include extra pages.
-require_once('extrasettings.php');
+// Include extra pages. Not require_once: Moodle may build the administration tree more than once in a request.
+require(__DIR__ . '/extrasettings.php');

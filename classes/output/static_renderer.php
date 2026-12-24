@@ -132,6 +132,13 @@ class static_renderer {
         // phpcs:enable moodle.PHP.ForbiddenGlobalUse.BadGlobal
         $links = [];
 
+        if (dashboard::can_access()) {
+            $links[] = [
+                'url'   => manage::DASHBOARD->url(),
+                'label' => get_string('dashboard', 'enrol_wallet'),
+            ];
+        }
+
         if (has_capability('moodle/site:config', $context)) {
             $links[] = [
                 'url'   => new url('/admin/settings.php', ['section' => 'enrolsettingswallet']),

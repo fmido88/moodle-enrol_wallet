@@ -75,7 +75,7 @@ $string['bulk_instancestitle'] = 'Bulk wallet enrol instances edit';
 $string['bulk_instancesyes'] = '{$a->updated} enrol instances has been updated AND {$a->created} has been created.';
 $string['bulkeditor'] = 'Bulk edit for enrollments';
 $string['bulkeditor_head'] = 'Bulk Enrollment Edit (for all users in selected courses)';
-$string['bulkfolder'] = 'Extra by wallet enrollments';
+$string['bulkfolder'] = 'Wallet';
 $string['bundle_desc'] = 'The bundle description';
 $string['bundle_desc_help'] = 'Add a description for this bundle. (ex. enough for 11 courses in the price of 9)';
 $string['bundle_value'] = 'Quick top up value';
@@ -298,6 +298,19 @@ The following placeholders may be included in the message:
 * User email {$a->email}
 * User fullname {$a->fullname}';
 
+$string['dashboard'] = 'Wallet dashboard';
+$string['dashboard_couponuses'] = 'Coupons used in the last {$a} days';
+$string['dashboard_credits'] = 'Added in the last {$a} days';
+$string['dashboard_debits'] = 'Spent or taken in the last {$a} days';
+$string['dashboard_debt'] = 'Owed by users with a negative balance';
+$string['dashboard_group_balances'] = 'Balances and transactions';
+$string['dashboard_group_coupons'] = 'Coupons';
+$string['dashboard_group_enrolments'] = 'Enrolments';
+$string['dashboard_group_settings'] = 'Settings';
+$string['dashboard_number'] = 'Transactions in the last {$a} days';
+$string['dashboard_refundable'] = 'Refundable part of the balances';
+$string['dashboard_total'] = 'Total of all wallets now';
+$string['dashboard_users'] = 'Users with a balance';
 $string['datefrom'] = 'From';
 $string['dateto'] = 'To';
 $string['debit'] = 'Debit';

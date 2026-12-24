@@ -50,6 +50,7 @@ $string['awardvalue_help'] = 'كم حصل الطالب على كل درجة فو
 
 $string['balance_after'] = 'الرصيد بعد';
 $string['balance_before'] = 'الرصيد قبل';
+$string['balances'] = 'الأرصدة';
 $string['borrow'] = 'رصيد الاقتراض';
 $string['borrow_desc'] = 'قم بتمكين وتعيين الشرط لجعل المستخدمين الموثوقين قادرين على التسجيل في المقررات دون أن يكون لديهم رصيد كافٍ، ويصبح رصيدهم سلبيًا ويتعين عليهم إعادة شحن المحفظة لدفع ثمنها لاحقًا.';
 $string['borrow_enable'] = 'تمكين الاقتراض';
@@ -64,7 +65,7 @@ $string['bulk_instancestitle'] = 'تحرير مثيلات التسجيل الم�
 $string['bulk_instancesyes'] = 'تم تحديث نسخ التسجيل {$a->updated} وتم إنشاء {$a->created}.';
 $string['bulkeditor'] = 'تحرير جماعي للتسجيلات';
 $string['bulkeditor_head'] = 'تحرير التسجيل المجمع (لجميع المستخدمين في المقررات الدراسية المحددة)';
-$string['bulkfolder'] = 'إضافي عن طريق تسجيلات المحفظة';
+$string['bulkfolder'] = 'المحفظة';
 
 $string['cachedef_balance'] = 'تخزين بيانات عن رصيد المستخدم';
 $string['cachedef_coupon'] = 'تخزين بيانات عن الكوبونات';
@@ -268,6 +269,19 @@ $string['customwelcomemessage_help'] = 'يمكن إضافة رسالة ترحي�
 * البريد الإلكتروني للمستخدم {$a->email}
 * الاسم الكامل للمستخدم {$a->fullname}';
 
+$string['dashboard'] = 'لوحة إدارة المحفظة';
+$string['dashboard_couponuses'] = 'الكوبونات المستخدمة في آخر {$a} يومًا';
+$string['dashboard_credits'] = 'المضاف في آخر {$a} يومًا';
+$string['dashboard_debits'] = 'المنفق أو المخصوم في آخر {$a} يومًا';
+$string['dashboard_debt'] = 'المستحق على مستخدمين رصيدهم سالب';
+$string['dashboard_group_balances'] = 'الأرصدة والمعاملات';
+$string['dashboard_group_coupons'] = 'الكوبونات';
+$string['dashboard_group_enrolments'] = 'التسجيلات';
+$string['dashboard_group_settings'] = 'الإعدادات';
+$string['dashboard_number'] = 'المعاملات في آخر {$a} يومًا';
+$string['dashboard_refundable'] = 'الجزء القابل للاسترداد من الأرصدة';
+$string['dashboard_total'] = 'إجمالي كل المحافظ الآن';
+$string['dashboard_users'] = 'مستخدمون لديهم رصيد';
 $string['datefrom'] = 'من';
 $string['dateto'] = 'إلى';
 $string['debit'] = 'خصم';
@@ -471,6 +485,7 @@ $string['referral_data'] = 'بيانات الإحالة';
 $string['referral_done'] = 'تم منح الهدية';
 $string['referral_enabled'] = 'تمكين برنامج الإحالة';
 $string['referral_exceeded'] = 'رمز الإحالة: {$a} يتجاوز الحد الأقصى للاستخدام .';
+$string['pluginconfig'] = 'إعدادات التسجيل بالمحفظة';
 $string['referral_gift'] = 'بسبب رمز الإحالة من المستخدم: {$a}';
 $string['referral_header'] = 'شارك الرابط وأحصل على رصيد في محفظتك!';
 $string['referral_hold'] = 'هدية قيد الحجز';

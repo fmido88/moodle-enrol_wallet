@@ -33,6 +33,8 @@ enum manage: string {
     case BULKINSTANCES = 'manage/bulkinstances.php';
     // Charge another user form and action.
     case CHARGE = 'manage/charger.php';
+    // Dashboard with the figures and the links of all management pages.
+    case DASHBOARD = 'manage/dashboard.php';
     // Manage conditional discount page.
     case CONDITIONAL_DISCOUNT = 'manage/conditionaldiscount.php';
 

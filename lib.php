@@ -168,8 +168,8 @@ function enrol_wallet_extend_navigation_frontpage(navigation_node $parentnode, s
 
     if ($hassiteconfig && $any) {
         $node = navigation_node::create(
-            get_string('bulkfolder', 'enrol_wallet'),
-            new moodle_url('/admin/category.php', ['category' => 'enrol_wallet_settings']),
+            get_string('dashboard', 'enrol_wallet'),
+            manage::DASHBOARD->url(),
             navigation_node::TYPE_CONTAINER,
             'Wallet',
             'extrawallet',
