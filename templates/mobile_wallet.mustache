@@ -44,7 +44,8 @@
         "olderpage": 1,
         "hasnewer": false,
         "newerpage": 0,
-        "cancoupon": true
+        "cancoupon": true,
+        "hasoffers": true
     }
 }}
 {{#firstpage}}
@@ -56,6 +57,13 @@
     {{#str}}mobile_couponuse, enrol_wallet{{/str}}
 </ion-button>
 {{/cancoupon}}
+{{#hasoffers}}
+<ion-button expand="block" fill="outline" class="ion-margin" core-site-plugins-new-content
+    component="enrol_wallet" method="mobile_offers" [args]="{page: 0 }" title="{{#str}}offers, enrol_wallet{{/str}}">
+    <ion-icon name="fas-tags" slot="start" aria-hidden="true"></ion-icon>
+    {{#str}}offers, enrol_wallet{{/str}}
+</ion-button>
+{{/hasoffers}}
 <ion-list>
     <ion-item-divider>
         <ion-label><h2>{{#str}}transactions, enrol_wallet{{/str}}</h2></ion-label>

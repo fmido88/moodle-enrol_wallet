@@ -1,0 +1,99 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template enrol_wallet/mobile_offers
+
+    Moodle app page: the cashback, the discounts on topping up, and the free and discounted courses.
+
+    Example context (json):
+    {
+        "nothing": false,
+        "cashback": "5",
+        "hastiers": true,
+        "tiers": [{"place": "", "receive": "100 EGP", "pay": "80 EGP", "percent": "20"}],
+        "hascourses": true,
+        "courses": [
+            {
+                "name": "Physics",
+                "url": "https://example.com/course/view.php?id=5",
+                "category": "Science",
+                "free": false,
+                "maxdiscount": "20",
+                "offers": ["20% DISCOUNT if you purchase this course this week"]
+            }
+        ],
+        "hasnext": true,
+        "nextpage": 1,
+        "hasprev": false,
+        "prevpage": 0
+    }
+}}
+{{#cashback}}
+<ion-item class="ion-text-wrap">
+    <ion-icon name="fas-coins" slot="start" aria-hidden="true"></ion-icon>
+    <ion-label>
+        <p class="item-heading">{{#str}}cashback, enrol_wallet{{/str}}</p>
+        <p>{{#str}}cashback_desc, enrol_wallet, {{cashback}}{{/str}}</p>
+    </ion-label>
+</ion-item>
+{{/cashback}}
+{{#hastiers}}
+<ion-list>
+    <ion-item-divider><ion-label><h2>{{#str}}topupoffers, enrol_wallet{{/str}}</h2></ion-label></ion-item-divider>
+    {{#tiers}}
+    <ion-item class="ion-text-wrap">
+        <ion-label>
+            <p class="item-heading">{{#str}}discounttier_receive, enrol_wallet, {{receive}}{{/str}}</p>
+            <p>{{#str}}discounttier_pay, enrol_wallet, {{pay}}{{/str}}</p>
+            {{#place}}<p>{{place}}</p>{{/place}}
+        </ion-label>
+        <ion-note slot="end" color="success">{{#str}}discounttier_off, enrol_wallet, {{percent}}{{/str}}</ion-note>
+    </ion-item>
+    {{/tiers}}
+</ion-list>
+{{/hastiers}}
+{{#hascourses}}
+<ion-list>
+    <ion-item-divider><ion-label><h2>{{#str}}courses{{/str}}</h2></ion-label></ion-item-divider>
+    {{#courses}}
+    <ion-item class="ion-text-wrap" href="{{url}}" core-link capture="true" [detail]="true">
+        <ion-label>
+            <p class="item-heading">{{name}}</p>
+            {{#category}}<p>{{category}}</p>{{/category}}
+            {{#offers}}<p>{{.}}</p>{{/offers}}
+        </ion-label>
+        {{#free}}<ion-note slot="end" color="success">{{#str}}mobile_free, enrol_wallet{{/str}}</ion-note>{{/free}}
+        {{^free}}{{#maxdiscount}}<ion-note slot="end" color="success">{{#str}}offers_upto, enrol_wallet, {{maxdiscount}}{{/str}}</ion-note>{{/maxdiscount}}{{/free}}
+    </ion-item>
+    {{/courses}}
+</ion-list>
+{{/hascourses}}
+{{#nothing}}
+<ion-item><ion-label><p>{{#str}}mobile_nooffers, enrol_wallet{{/str}}</p></ion-label></ion-item>
+{{/nothing}}
+{{#hasnext}}
+<ion-button expand="block" fill="outline" class="ion-margin" core-site-plugins-new-content samePage="true"
+    component="enrol_wallet" method="mobile_offers" [args]="{page: {{nextpage}} }">
+    {{#str}}next{{/str}}
+</ion-button>
+{{/hasnext}}
+{{#hasprev}}
+<ion-button expand="block" fill="outline" class="ion-margin" core-site-plugins-new-content samePage="true"
+    component="enrol_wallet" method="mobile_offers" [args]="{page: {{prevpage}} }">
+    {{#str}}previous{{/str}}
+</ion-button>
+{{/hasprev}}

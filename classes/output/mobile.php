@@ -18,6 +18,8 @@ namespace enrol_wallet\output;
 
 use core\exception\moodle_exception;
 use core_course_category;
+use enrol_wallet\local\config;
+use enrol_wallet\local\discounts\offers;
 use enrol_wallet\local\urls\pages;
 use enrol_wallet\local\utils\mobile as helper;
 use enrol_wallet\local\wallet\balance;
@@ -71,12 +73,96 @@ class mobile {
             'olderpage'       => $page + 1,
             'newerpage'       => $page - 1,
             'cancoupon'       => $page === 0 && helper::can_use_coupons(),
+            'hasoffers'       => $page === 0,
         ];
         $script = $data['cancoupon']
             ? helper::get_script(['/enrol/wallet/mobile/wallet.js'], ['couponapply', 'couponcode', 'couponerror', 'couponuse'])
             : '';
 
         return helper::page($OUTPUT->render_from_template('enrol_wallet/mobile_wallet', $data), $script);
+    }
+
+    /**
+     * The offers page: the cashback, the discounts on topping up, and the free and discounted courses.
+     *
+     * @param  array $args arguments from the app: page (of the courses, from 0)
+     * @return array
+     */
+    public static function mobile_offers(array $args = []): array {
+        global $OUTPUT;
+
+        if (!isloggedin() || isguestuser()) {
+            throw new moodle_exception('noguest');
+        }
+
+        $page = max(0, (int)($args['page'] ?? 0));
+        $courses = array_values(array_filter(
+            offers::get_courses_with_offers(),
+            fn($course) => core_course_category::can_view_course_info($course)
+        ));
+        $cashback = empty(config::make()->cashback) ? 0 : (float)config::make()->cashbackpercent;
+        $data = [
+            'cashback'  => $page === 0 && $cashback > 0 && $cashback <= 100 ? format_float($cashback, 2, true, true) : '',
+            // The price of the balance is about buying it, which the app may not mention without the website link.
+            'tiers'     => $page === 0 && helper::can_link_website() ? self::get_topup_tiers() : [],
+            'courses'   => array_map(
+                [self::class, 'export_offer_course'],
+                \array_slice($courses, $page * self::PERPAGE, self::PERPAGE)
+            ),
+            'hasnext'   => \count($courses) > ($page + 1) * self::PERPAGE,
+            'nextpage'  => $page + 1,
+            'hasprev'   => $page > 0,
+            'prevpage'  => $page - 1,
+        ];
+        $data['hastiers'] = !empty($data['tiers']);
+        $data['hascourses'] = !empty($data['courses']);
+        $data['nothing'] = !$data['cashback'] && !$data['hastiers'] && !$data['hascourses'];
+
+        return helper::page($OUTPUT->render_from_template('enrol_wallet/mobile_offers', $data));
+    }
+
+    /**
+     * A course with its offers for the template.
+     *
+     * @param  \stdClass $course from offers::get_courses_with_offers()
+     * @return array
+     */
+    protected static function export_offer_course(\stdClass $course): array {
+        $category = core_course_category::get($course->category, IGNORE_MISSING);
+        $name = format_string($course->fullname, true, ['context' => \core\context\course::instance($course->id)]);
+
+        return [
+            'name'        => helper::clean_text($name),
+            'url'         => (new \moodle_url('/course/view.php', ['id' => $course->id]))->out(false),
+            'category'    => $category ? helper::clean_text($category->get_formatted_name()) : '',
+            'free'        => (bool)$course->free,
+            'maxdiscount' => $course->maxdiscount > 0 ? format_float($course->maxdiscount, 2, true, true) : '',
+            'offers'      => array_values(array_filter(array_map([helper::class, 'clean_text'], $course->descriptions))),
+        ];
+    }
+
+    /**
+     * The discounts on topping up, in one list.
+     *
+     * @return array
+     */
+    protected static function get_topup_tiers(): array {
+        global $OUTPUT;
+
+        $tiers = [];
+
+        foreach ((new discount_tiers(-1))->export_for_template($OUTPUT)['groups'] as $group) {
+            foreach ($group['tiers'] as $tier) {
+                $tiers[] = [
+                    'place'   => empty($group['catid']) ? '' : helper::clean_text($group['heading']),
+                    'receive' => helper::clean_text($tier['receive']),
+                    'pay'     => helper::clean_text($tier['pay']),
+                    'percent' => $tier['percent'],
+                ];
+            }
+        }
+
+        return $tiers;
     }
 
     /**

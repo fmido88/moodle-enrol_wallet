@@ -133,6 +133,55 @@ final class mobile_test extends \advanced_testcase {
     }
 
     /**
+     * The offers page has the courses that the user can see, and the discounts on topping up only with the website link.
+     */
+    public function test_offers(): void {
+        global $DB;
+        $user = $this->getDataGenerator()->create_user();
+        $this->setUser($user);
+        $getpage = fn($page = 0) => mobile::mobile_offers(['page' => $page])['templates'][0]['html'];
+        $this->assertStringContainsString(get_string('mobile_nooffers', 'enrol_wallet'), $getpage());
+
+        $wallet = \enrol_wallet_plugin::get_plugin();
+        $add = function (string $name, array $fields, int $visible = 1) use ($wallet, $DB): void {
+            $course = $this->getDataGenerator()->create_course(['fullname' => $name, 'visible' => $visible]);
+            $id = $DB->get_field('enrol', 'id', ['courseid' => $course->id, 'enrol' => 'wallet'])
+                ?: $wallet->add_instance($course);
+            $DB->update_record('enrol', (object)($fields + ['id' => $id, 'status' => ENROL_INSTANCE_ENABLED]));
+        };
+        $offer = ['type' => 'time', 'discount' => 20, 'from' => time() - DAYSECS, 'to' => time() + DAYSECS];
+        $add('Discounted {{course}}', ['cost' => 50, 'customtext3' => json_encode([1 => $offer])]);
+        $add('Hidden course', ['cost' => 0], 0);
+        $add('Normal course', ['cost' => 50]);
+
+        for ($i = 1; $i <= mobile::PERPAGE; $i++) {
+            $add("Free course number $i.", ['cost' => 0]);
+        }
+
+        config::make()->cashback = 1;
+        config::make()->cashbackpercent = 5;
+        config::make()->conditionaldiscount_apply = 1;
+        $DB->insert_record('enrol_wallet_cond_discount', (object)[
+            'cond' => 400, 'percent' => 25, 'category' => 0, 'timefrom' => 0, 'timeto' => 0, 'usermodified' => 2,
+            'timecreated' => time(), 'timemodified' => time(),
+        ]);
+
+        $html = $getpage() . $getpage(1);
+        $this->assertStringContainsString('Discounted course', $html);
+        $this->assertStringContainsString(get_string('offers_upto', 'enrol_wallet', '20'), $html);
+        $this->assertSame(mobile::PERPAGE, substr_count($html, 'Free course number '));
+        $this->assertStringNotContainsString('Hidden course', $html);
+        $this->assertStringNotContainsString('Normal course', $html);
+        $this->assertSame(1, substr_count($html, get_string('cashback_desc', 'enrol_wallet', '5')));
+        $this->assertStringNotContainsString('400 EGP', $html);
+
+        config::make()->mobile_weblink = 1;
+        $html = $getpage();
+        $this->assertStringContainsString('400 EGP', $html);
+        $this->assertStringContainsString('300 EGP', $html);
+    }
+
+    /**
      * Guests have no wallet in the app.
      */
     public function test_guest(): void {
@@ -190,7 +239,7 @@ final class mobile_test extends \advanced_testcase {
 
         $this->setUser($this->getDataGenerator()->create_user());
 
-        foreach (['mobile_init_wallet', 'mobile_wallet', 'mobile_enrol'] as $method) {
+        foreach (['mobile_init_wallet', 'mobile_wallet', 'mobile_offers', 'mobile_enrol'] as $method) {
             $result = \tool_mobile\external::get_content('enrol_wallet', $method, [['name' => 'userid', 'value' => 1]]);
             $result = \core_external\external_api::clean_returnvalue(\tool_mobile\external::get_content_returns(), $result);
             $this->assertArrayHasKey('templates', $result);

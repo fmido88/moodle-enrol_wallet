@@ -793,7 +793,7 @@ class offers {
 
     /**
      * Get all courses with offers and add it to course object $course->offers as array keyed with
-     * instance id and each contain array with offers details.
+     * instance id and each contain array with offers details. $course->descriptions has the text of each offer.
      * @param  int   $categoryid
      * @return array
      */
@@ -869,10 +869,12 @@ class offers {
                 $final[$course->id]->free = $zero;
                 $final[$course->id]->hasoffer = !$zero;
                 $final[$course->id]->offers = [];
+                $final[$course->id]->descriptions = [];
                 $final[$course->id]->maxdiscount = 0;
                 unset($final[$course->id]->instanceid, $final[$course->id]->customtext3, $final[$course->id]->cost);
             }
             $final[$course->id]->offers[$instanceid] = $class->format_offers_descriptions(true);
+            array_push($final[$course->id]->descriptions, ...array_column($class->get_detailed_offers(true), 'description'));
             $final[$course->id]->maxdiscount = max($final[$course->id]->maxdiscount, $class->get_max_discount());
         }
 
