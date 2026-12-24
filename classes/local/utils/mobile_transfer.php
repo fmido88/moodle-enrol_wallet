@@ -166,7 +166,7 @@ class mobile_transfer {
              AND amount > :min AND amount < :max',
             [
                 'receiver' => $receiver->id,
-                'type'     => balance_op::CREDIT,
+                'type'     => 'credit',
                 'by'       => balance_op::C_TRANSFER,
                 'sender'   => $USER->id,
                 'since'    => timedate::time() - self::REPEAT_TIME,
