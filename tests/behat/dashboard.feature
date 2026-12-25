@@ -169,7 +169,7 @@ Feature: Manage the wallets from the dashboard
   Scenario: Each tool has a help text
     Given I log in as "manager1"
     And I am on the "enrol_wallet > Dashboard" page
-    When I click on ".help-icon" "css_element" in the "Move balance between categories" "list_item"
+    When I click on "[data-bs-toggle='popover']" "css_element" in the "Move balance between categories" "list_item"
     Then I should see "Move money of one user from one balance to another"
 
   @javascript
