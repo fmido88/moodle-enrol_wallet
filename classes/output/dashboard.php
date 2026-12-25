@@ -304,17 +304,12 @@ class dashboard implements renderable, templatable {
      * @return chart_bar
      */
     protected function get_chart(): chart_bar {
-        global $CFG;
-
         $weeks = ledger::get_weeks(self::WEEKS, timedate::time());
         $added = new chart_series(get_string('summary_added', 'enrol_wallet'), array_column($weeks, 'added'));
         $taken = new chart_series(get_string('summary_taken', 'enrol_wallet'), array_column($weeks, 'taken'));
 
-        if (empty($CFG->chart_colorset)) {
-            // Easy to tell apart, also for colour blind users.
-            $added->set_color('#257de0');
-            $taken->set_color('#f47230');
-        }
+        $added->set_color(transaction_chart::COLOR_CREDIT);
+        $taken->set_color(transaction_chart::COLOR_DEBIT);
 
         $chart = new chart_bar();
         $chart->add_series($added);

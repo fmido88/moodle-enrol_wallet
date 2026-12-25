@@ -65,6 +65,32 @@ final class transaction_chart_test extends \advanced_testcase {
     }
 
     /**
+     * What was taken is a positive number in red, what was added is in green, and the charts are in columns.
+     */
+    public function test_credit_and_debit(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $user = $this->getDataGenerator()->create_user();
+        $this->credit_at($user->id, 0, 50, 0);
+        (new balance_op($user->id))->debit(20, balance_op::OTHER, 0, 'Test');
+
+        $chart = new transaction_chart(system_report_factory::create(transactions::class, \core\context\system::instance()));
+        $series = [];
+
+        foreach ($chart->get_chart()[0]->get_series() as $item) {
+            $series[$item->get_label()] = [array_sum($item->get_values()), $item->get_color()];
+        }
+
+        $this->assertEquals([50, transaction_chart::COLOR_CREDIT], $series[get_string('credit', 'enrol_wallet')]);
+        $this->assertEquals([20, transaction_chart::COLOR_DEBIT], $series[get_string('debit', 'enrol_wallet')]);
+
+        $html = $chart->get_output($PAGE->get_renderer('core'));
+        $this->assertSame(2, substr_count($html, 'col-lg-6'));
+    }
+
+    /**
      * Credit a balance and move the transaction back in time.
      *
      * @param int   $userid

@@ -224,3 +224,10 @@
     border: 1px solid currentcolor;
     border-radius: 50%;
 }
+
+/* The charts take the height of their box, and must not be wider than the page. */
+.enrol-wallet-charts .chart-image {
+    position: relative;
+    height: 18rem;
+    min-width: 0;
+}

@@ -36,6 +36,18 @@ use enrol_wallet\reportbuilder\local\systemreports\transactions;
  */
 class transaction_chart implements renderable {
     /**
+     * The colour of the money added to a wallet. Colour blind users can tell it from the other one too.
+     * @var string
+     */
+    public const COLOR_CREDIT = '#17a673';
+
+    /**
+     * The colour of the money taken from a wallet.
+     * @var string
+     */
+    public const COLOR_DEBIT = '#c62828';
+
+    /**
      * Constructor.
      * @param transactions $report
      */
@@ -155,7 +167,7 @@ class transaction_chart implements renderable {
                     break;
 
                 case 'debit':
-                    $debitarray[$week] -= $record->amount;
+                    $debitarray[$week] += $record->amount;
                     break;
 
                 default:
@@ -250,6 +262,7 @@ class transaction_chart implements renderable {
                 case 'credit':
                 case 'debit':
                     $series = new \core\chart_series(get_string($key, 'enrol_wallet'), $array);
+                    $series->set_color($key === 'credit' ? self::COLOR_CREDIT : self::COLOR_DEBIT);
                     $chart1->add_series($series);
                     break;
 
@@ -289,6 +302,9 @@ class transaction_chart implements renderable {
         $ch1 = $output->render($charts[0]);
         $ch2 = $output->render($charts[1]);
 
-        return html_writer::div("$ch1\n$ch2", 'd-flex');
+        // Side by side on a wide screen only.
+        $columns = html_writer::div($ch1, 'col-lg-6') . html_writer::div($ch2, 'col-lg-6');
+
+        return html_writer::div($columns, 'row enrol-wallet-charts');
     }
 }
