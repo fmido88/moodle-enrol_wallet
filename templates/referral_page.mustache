@@ -57,8 +57,10 @@
         <div class="col-lg-7 mb-3">
             <div class="card h-100">
                 <div class="card-body">
-                    <h3 class="h4"><i class="fa fa-gift fa-fw text-primary" aria-hidden="true"></i> {{#str}}referral_title, enrol_wallet{{/str}}
-                        <bdi dir="ltr">{{amount}}</bdi></h3>
+                    <h3 class="h4">
+                        <i class="fa fa-gift fa-fw text-primary" aria-hidden="true"></i>
+                        {{#str}}referral_title, enrol_wallet{{/str}} <bdi dir="ltr">{{amount}}</bdi>
+                    </h3>
                     {{#canshare}}
                     <label class="mt-2" for="{{uniqid}}-url">{{#str}}referral_url, enrol_wallet{{/str}}</label>
                     <div class="input-group mb-3">

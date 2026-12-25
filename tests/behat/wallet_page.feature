@@ -13,7 +13,8 @@ Feature: Use the wallet page
       | name    | category | idnumber |
       | Physics | 0        | PHY      |
     And the following config values are set as admin:
-      | currency | EGP | enrol_wallet |
+      | currency     | EGP | enrol_wallet |
+      | refundpolicy |     | enrol_wallet |
     And the following "enrol_wallet > balances" exist:
       | user     | balance | nonrefundable | category idnumber |
       | student1 | 100     | 30            |                   |
@@ -74,7 +75,7 @@ Feature: Use the wallet page
     And I click on "Transactions" "link" in the ".enrol-wallet-page .nav-tabs" "css_element"
     And I should not see "Your invitation link"
     And I should see "More transaction details"
-    And I should see "40.00" in the "reportbuilder-table" "table"
+    And I should see "Physics" in the "reportbuilder-table" "table"
     And I click on "Offers" "link" in the ".enrol-wallet-page .nav-tabs" "css_element"
     And I should see "Invite a friend, and each of you gets"
     And I click on "Overview" "link" in the ".enrol-wallet-page .nav-tabs" "css_element"

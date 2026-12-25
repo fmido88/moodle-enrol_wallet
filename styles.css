@@ -81,8 +81,8 @@
     width: max-content;
     margin: 25%;
 }
-@media (min-width: 768px) {
 
+@media (min-width: 768px) {
     #page-enrol-wallet-confirm #region-main .generalbox:first-of-type {
         width: 33.33%;
         float: left;
@@ -198,7 +198,7 @@
 /* The quick top up values. */
 .enrol-wallet-bundles {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
     gap: 0.75rem;
 }
 
