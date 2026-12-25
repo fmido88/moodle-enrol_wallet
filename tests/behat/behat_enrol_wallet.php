@@ -52,7 +52,8 @@ class behat_enrol_wallet extends behat_base {
     /**
      * Resolve the pages of the plugin for the step 'I am on the "enrol_wallet > <page>" page'.
      *
-     * @param  string     $page Wallet, Transfer, Offers, Dashboard, Charge, Correct, Transactions, Summary or Bulk instances
+     * @param  string     $page Wallet, Transfer, Offers, Referral, Dashboard, Charge, Correct, Move balance, Balances,
+     *                          Reconciliation, Transactions, Summary or Bulk instances
      * @return moodle_url
      */
     protected function resolve_page_url(string $page): moodle_url {
@@ -60,6 +61,10 @@ class behat_enrol_wallet extends behat_base {
             'wallet'         => 'wallet.php',
             'transfer'       => 'pages/transfer.php',
             'offers'         => 'pages/offers.php',
+            'referral'       => 'pages/referral.php',
+            'move balance'   => 'manage/movebalance.php',
+            'balances'       => 'reports/balances.php',
+            'reconciliation' => 'reports/reconciliation.php',
             'dashboard'      => 'manage/dashboard.php',
             'charge'         => 'manage/charger.php',
             'correct'        => 'manage/correct.php',
@@ -216,6 +221,55 @@ class behat_enrol_wallet extends behat_base {
         if (!$DB->record_exists('user_enrolments', ['userid' => $userid, 'enrolid' => $instance->id])) {
             $this->fail("{$username} is not enrolled in {$shortname} using the wallet.");
         }
+    }
+
+    /**
+     * Check that the current user is refused a page of the plugin. The error page is left before the step ends,
+     * as Behat fails any step that ends on an error page.
+     *
+     * @Then the :page wallet page should be refused
+     * @param string $page a page name, {@see self::resolve_page_url()}
+     */
+    public function the_wallet_page_should_be_refused(string $page): void {
+        $this->getSession()->visit($this->locate_path($this->resolve_page_url($page)->out_as_local_url(false)));
+        $text = $this->getSession()->getPage()->getText();
+        $this->getSession()->visit($this->locate_path('/'));
+
+        if (strpos($text, 'you do not currently have permissions to do that') === false) {
+            $this->fail("The {$page} page was not refused.");
+        }
+    }
+
+    /**
+     * Check the value of one card of the dashboard.
+     *
+     * @Then the wallet dashboard figure :label should be :value
+     * @param string $label the exact name of the card
+     * @param string $value the amount with the currency
+     */
+    public function the_wallet_dashboard_figure_should_be(string $label, string $value): void {
+        $xpath = "//div[contains(@class, 'enrol-wallet-dashboard')]//div[contains(@class, 'card-body')]"
+            . '[a[normalize-space(.) = ' . behat_context_helper::escape($label) . ']]//bdi';
+        $actual = trim($this->find('xpath', $xpath)->getText());
+
+        if ($actual !== $value) {
+            $this->fail("The figure '{$label}' is '{$actual}', expected '{$value}'.");
+        }
+    }
+
+    /**
+     * Break the main balance of a user, as a change made directly in the database would.
+     *
+     * @Given the stored wallet balance of :username is changed to :amount without a transaction
+     * @param string $username
+     * @param float  $amount the new refundable main balance
+     */
+    public function the_stored_wallet_balance_is_changed(string $username, float $amount): void {
+        global $DB;
+
+        $userid = $DB->get_field('user', 'id', ['username' => $username], MUST_EXIST);
+        $record = $DB->get_record('enrol_wallet_balance', ['userid' => $userid, 'catid' => 0], '*', MUST_EXIST);
+        $DB->set_field('enrol_wallet_balance', 'refundable', $amount, ['id' => $record->id]);
     }
 
     /**

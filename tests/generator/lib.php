@@ -18,6 +18,7 @@ use enrol_wallet\local\config;
 use enrol_wallet\local\coupons\generator as coupons_generator;
 use enrol_wallet\local\coupons\types\base as coupon_type;
 use enrol_wallet\local\entities\instance;
+use enrol_wallet\local\referral\hold;
 use enrol_wallet\local\utils\timedate;
 use enrol_wallet\local\wallet\balance_op;
 
@@ -123,7 +124,7 @@ class enrol_wallet_generator extends component_generator_base {
     /**
      * Create a coupon and enable the coupon types. Safe to use in Behat.
      *
-     * @param  array    $data code, type, value, optional categoryid, courseids (int array) and maxusage
+     * @param  array    $data code, type, value, optional categoryid, courseids (int array), maxusage and validto
      * @return stdClass the coupon record
      */
     public function create_wallet_coupon(array $data): stdClass {
@@ -135,8 +136,47 @@ class enrol_wallet_generator extends component_generator_base {
             value: (float)($data['value'] ?? 0),
             type: $data['type'],
             category: (int)($data['categoryid'] ?? 0),
-            courses: $data['courseids'] ?? []
+            courses: $data['courseids'] ?? [],
+            validto: (int)($data['validto'] ?? 0)
         );
+    }
+
+    /**
+     * Credit or debit a wallet as a manager does by hand, so it can be undone. Safe to use in Behat.
+     *
+     * @param  array $data userid, type (credit or debit), amount, optional reason and negative (allow a debt)
+     * @return void
+     */
+    public function create_wallet_transaction(array $data): void {
+        $this->reset_config_cache();
+        $operation = new balance_op((int)$data['userid']);
+        $amount = (float)$data['amount'];
+        $reason = $data['reason'] ?? '';
+        $admin = (int)get_admin()->id;
+
+        match ($data['type']) {
+            'credit' => $operation->credit($amount, balance_op::USER, $admin, $reason),
+            'debit'  => $operation->debit($amount, balance_op::USER, $admin, $reason, !empty($data['negative'])),
+            default  => throw new coding_exception('The transaction type must be credit or debit.'),
+        };
+    }
+
+    /**
+     * Create the gift of a referral, held until the referred user is enrolled. Safe to use in Behat.
+     *
+     * @param  array $data referrer (user id), referred (username), amount, optional released and courseid
+     * @return hold
+     */
+    public function create_wallet_referral(array $data): hold {
+        $record = (object)[
+            'referrer' => (int)$data['referrer'],
+            'referred' => $data['referred'],
+            'amount'   => (float)$data['amount'],
+            'released' => !empty($data['released']),
+            'courseid' => (int)($data['courseid'] ?? 0),
+        ];
+
+        return (new hold(0, $record))->create();
     }
 
     /**

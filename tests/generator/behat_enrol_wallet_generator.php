@@ -30,7 +30,11 @@ class behat_enrol_wallet_generator extends behat_generator_base {
      * - balances: user (username), balance, optional nonrefundable (the part of the balance which is
      *   not refundable) and category idnumber.
      * - coupons: code, type (fixed, percent, category or enrol), value, optional category idnumber,
-     *   courses (shortnames separated by commas) and maxusage.
+     *   courses (shortnames separated by commas), maxusage and validto (timestamp, e.g. ## +3 days ##).
+     * - transactions: user (username), type (credit or debit, as made by hand), amount, optional reason
+     *   and negative (1 lets a debit make a debt).
+     * - referrals: referrer (username), referred (username, the user may not exist yet), amount, optional
+     *   released (0 or 1) and course (shortname).
      * - instances: course shortname (or course), cost, optional name and status (0 enabled, 1 disabled).
      * - discount rules: cond, percent, optional category idnumber. Also enables conditional discounts.
      *
@@ -48,6 +52,17 @@ class behat_enrol_wallet_generator extends behat_generator_base {
                 'singular'      => 'coupon',
                 'datagenerator' => 'wallet_coupon',
                 'required'      => ['code', 'type', 'value'],
+            ],
+            'transactions' => [
+                'singular'      => 'transaction',
+                'datagenerator' => 'wallet_transaction',
+                'required'      => ['user', 'type', 'amount'],
+                'switchids'     => ['user' => 'userid'],
+            ],
+            'referrals' => [
+                'singular'      => 'referral',
+                'datagenerator' => 'wallet_referral',
+                'required'      => ['referrer', 'referred', 'amount'],
             ],
             'instances' => [
                 'singular'      => 'instance',
@@ -95,6 +110,24 @@ class behat_enrol_wallet_generator extends behat_generator_base {
         unset($data['courses']);
 
         return $this->resolve_category($data, 'categoryid');
+    }
+
+    /**
+     * Prepare the data of a referral.
+     *
+     * @param  array $data
+     * @return array
+     */
+    protected function preprocess_wallet_referral(array $data): array {
+        $data['referrer'] = $this->get_user_id($data['referrer']);
+        $shortname = $data['course'] ?? '';
+        unset($data['course']);
+
+        if ($shortname !== '') {
+            $data['courseid'] = $this->get_course_id($shortname);
+        }
+
+        return $data;
     }
 
     /**
