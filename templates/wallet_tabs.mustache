@@ -26,7 +26,11 @@
         "topupurl": "https://example.com/enrol/wallet/wallet.php#linktopup",
         "transferurl": "https://example.com/enrol/wallet/pages/transfer.php",
         "tabs": [{"name": "Overview", "url": "https://example.com/enrol/wallet/wallet.php", "active": true}],
-        "active": "overview",
+        "uniqid": "tabs1",
+        "callback": "wallet_tab",
+        "contextid": 1,
+        "param": "tab",
+        "pageurl": "https://example.com/enrol/wallet/wallet.php",
         "content": "",
         "oldtabs": "{}"
     }
@@ -66,7 +70,7 @@
                 {{/policy}}
             </div>
             <div class="d-flex flex-wrap gap-2">
-                <a class="btn btn-primary" href="{{topupurl}}">
+                <a class="btn btn-primary" href="{{topupurl}}" data-tablink="{{uniqid}}">
                     <i class="fa fa-circle-plus fa-fw" aria-hidden="true"></i> {{#str}}wallet_topup, enrol_wallet{{/str}}
                 </a>
                 {{#transferurl}}
@@ -78,8 +82,7 @@
         </div>
     </div>
     {{/balance}}
-    {{> enrol_wallet/nav_tabs }}
-    <div data-region="wallet-{{active}}">{{{content}}}</div>
+    {{> enrol_wallet/ajax_tabs }}
 </div>
 {{#js}}
     require(['enrol_wallet/oldtabs'], function(oldtabs) {

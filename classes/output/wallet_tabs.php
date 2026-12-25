@@ -22,6 +22,7 @@ use core\output\html_writer;
 use core\output\renderable;
 use core\output\renderer_base;
 use core\output\templatable;
+use core\url;
 use core_reportbuilder\system_report_factory;
 use core_user;
 use enrol_wallet\form\select_user_form;
@@ -62,11 +63,14 @@ class wallet_tabs implements renderable, templatable {
      * Prepare the tabs.
      * @param string $active the tab to open.
      * @param int    $userid the user to manage in the tab "manage", 0 for none.
+     * @param int    $page   the page of the invited friends in the tab "referral".
      */
     public function __construct(
         string $active = self::DEFAULT_TAB,
         /** @var int the user to manage in the tab "manage", 0 for none. */
-        protected int $userid = 0
+        protected int $userid = 0,
+        /** @var int the page of the invited friends in the tab "referral". */
+        protected int $page = 0
     ) {
         $this->tabnames = $this->get_tab_names();
         $this->active = isset($this->tabnames[$active]) ? $active : self::DEFAULT_TAB;
@@ -170,10 +174,18 @@ class wallet_tabs implements renderable, templatable {
      * @return string
      */
     protected function render_referral(renderer_base $output): string {
-        ob_start();
-        pages::process_referral_page();
+        global $USER;
 
-        return ob_get_clean();
+        if ($reason = referral_page::get_blocked_reason($USER)) {
+            return $output->notification($reason, 'info', false);
+        }
+
+        $url = pages_urls::WALLET->url(['tab' => 'referral']);
+
+        return $output->render_from_template(
+            'enrol_wallet/referral_page',
+            (new referral_page($USER, $url, $this->page))->export_for_template($output)
+        );
     }
 
     /**
@@ -221,6 +233,33 @@ class wallet_tabs implements renderable, templatable {
         return $output->render_from_template('enrol_wallet/wallet_manage', $data);
     }
 
+    /**
+     * The url of the open tab, with the user or the page that it shows.
+     * @return url
+     */
+    public function get_url(): url {
+        $params = ['tab' => $this->active];
+
+        if ($this->active === 'manage' && $this->userid) {
+            $params['userid'] = $this->userid;
+        } else if ($this->active === 'referral' && $this->page) {
+            $params[referral_page::PAGEPARAM] = $this->page;
+        }
+
+        return pages_urls::WALLET->url($this->active === self::DEFAULT_TAB ? [] : $params);
+    }
+
+    /**
+     * The content of the open tab.
+     * @param  renderer_base $output
+     * @return string
+     */
+    public function get_content(renderer_base $output): string {
+        $render = "render_{$this->active}";
+
+        return $this->$render($output);
+    }
+
     #[\Override()]
     public function export_for_template(renderer_base $output): array {
         global $USER;
@@ -239,15 +278,17 @@ class wallet_tabs implements renderable, templatable {
             ];
         }
 
-        $render = "render_{$this->active}";
-
         return [
+            'uniqid'      => html_writer::random_id('wallettabs'),
+            'callback'    => 'wallet_tab',
+            'contextid'   => system::instance()->id,
+            'param'       => 'tab',
+            'pageurl'     => $this->get_url()->out(false),
             'balance'     => (new wallet_balance($USER->id))->export_for_template($output),
             'topupurl'    => pages_urls::WALLET->out() . '#linktopup',
             'transferurl' => $config->transfer_enabled ? pages_urls::TRANSFER->out() : '',
             'tabs'        => $tabs,
-            'active'      => $this->active,
-            'content'     => $this->$render($output),
+            'content'     => $this->get_content($output),
             'oldtabs'     => json_encode($this->get_old_tabs()),
         ];
     }

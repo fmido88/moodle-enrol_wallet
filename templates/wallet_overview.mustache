@@ -36,6 +36,6 @@
     {{/topupoptions}}
     <div class="{{#topupoptions}}col-lg-5{{/topupoptions}}{{^topupoptions}}col-12{{/topupoptions}} mb-4">
         <h3 class="h5">{{#str}}wallet_latest, enrol_wallet{{/str}}</h3>
-        {{> enrol_wallet/latest_transactions }}
+        <div data-region="tab-links">{{> enrol_wallet/latest_transactions }}</div>
     </div>
 </div>

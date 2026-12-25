@@ -162,8 +162,67 @@ final class output_classes_test extends \advanced_testcase {
         $renderer = helper::get_wallet_renderer();
         $data = $bundles->export_for_template($renderer);
         $this->assertIsArray($data);
-        // Todo: add some bundles (Site and categories) and assert that these
-        // data return in export and existed in the rendered string.
+        $this->assertFalse($data['hasbundles']);
+
+        // What the user receives, pays and saves, with and without a discount.
+        $config = config::make();
+        $config->conditionaldiscount_apply = 1;
+        $config->currency = 'EGP';
+        $category = $this->getDataGenerator()->create_category(['name' => 'Physics & Maths']);
+        $generator = $this->getDataGenerator()->get_plugin_generator('enrol_wallet');
+        $generator->create_discount_rule([
+            'cond' => 200, 'percent' => 20, 'bundle' => 200, 'bundledesc' => 'For 4 courses', 'descformat' => FORMAT_HTML,
+        ]);
+        $generator->create_discount_rule([
+            'cond' => 100, 'percent' => 10, 'bundle' => 100, 'category' => $category->id,
+        ]);
+        $data = $bundles->export_for_template($renderer);
+        $this->assertCount(2, $data['bundles']);
+        $bundle = array_column($data['bundles'], null, 'receive')['200.00 EGP'];
+        $this->assertSame(['160.00 EGP', '40.00 EGP', '20'], [$bundle['pay'], $bundle['save'], $bundle['discount']]);
+        $html = $renderer->render($bundles);
+        $this->assertStringContainsString('For 4 courses', $html);
+        $this->assertStringContainsString('Physics &amp; Maths', $html);
+        $this->assertStringContainsString('name="sesskey"', $html);
+    }
+
+    /**
+     * The tabs that are loaded without a new page: the same content, and the same checks.
+     * @covers ::enrol_wallet_output_fragment_wallet_tab
+     * @covers ::enrol_wallet_output_fragment_summary_tab
+     * @covers \enrol_wallet\output\summary
+     */
+    public function test_tab_fragments(): void {
+        global $CFG;
+        require_once("$CFG->dirroot/enrol/wallet/lib.php");
+        $this->resetAfterTest();
+        config::make()->referral_enabled = 1;
+        config::make()->referral_amount = 20;
+        $user = $this->getDataGenerator()->create_user(['firstname' => 'Managed', 'lastname' => 'Student']);
+        (new balance_op($user->id))->credit(20);
+
+        $this->setAdminUser();
+        $html = enrol_wallet_output_fragment_wallet_tab(['tab' => 'manage', 'userid' => (string)$user->id]);
+        $this->assertStringContainsString('Managed Student', $html);
+        $html = enrol_wallet_output_fragment_wallet_tab(['tab' => 'referral']);
+        $this->assertStringContainsString('enrol-wallet-referral', $html);
+
+        // The table is the same as in the page, and an unknown one is the first.
+        $html = enrol_wallet_output_fragment_summary_tab(['table' => 'sources']);
+        $this->assertStringContainsString(get_string('summary_tab_sources', 'enrol_wallet'), $html);
+        $this->assertStringContainsString('20.00', $html);
+        $html = enrol_wallet_output_fragment_summary_tab(['table' => 'other']);
+        $this->assertStringContainsString(get_string('summary_tab_months', 'enrol_wallet'), $html);
+        // The start is after the end.
+        $html = enrol_wallet_output_fragment_summary_tab(['start' => '2000000', 'end' => '1000000']);
+        $this->assertStringNotContainsString('<table', $html);
+
+        // A student gets the first tab in place of the one of the managers, and no summary.
+        $this->setUser($user);
+        $html = enrol_wallet_output_fragment_wallet_tab(['tab' => 'manage']);
+        $this->assertStringContainsString(get_string('wallet_latest', 'enrol_wallet'), $html);
+        $this->expectException(\required_capability_exception::class);
+        enrol_wallet_output_fragment_summary_tab([]);
     }
 
     /**

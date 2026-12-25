@@ -25,6 +25,8 @@
  */
 
 import ModalForm from 'core_form/modalform';
+import LoadingIcon from 'core/loadingicon';
+import ModalEvents from 'core/modal_events';
 import Notification from 'core/notification';
 import {getString} from 'core/str';
 
@@ -58,6 +60,26 @@ const confirm = async(popup, detail) => {
 };
 
 /**
+ * Show that the form is loading. The popup opens before its form, and would be empty.
+ *
+ * @param {ModalForm} popup
+ */
+const showLoading = (popup) => {
+    const holder = document.createElement('div');
+
+    // The form replaces it, also when the icon comes after the form.
+    holder.className = 'text-center p-4';
+    popup.modal.getBody().html(holder);
+    LoadingIcon.addIconToContainer(holder);
+
+    // There is nothing to submit yet. The popup can still be closed.
+    const button = popup.modal.getRoot().find('[data-action="save"]');
+
+    button.prop('disabled', true);
+    popup.modal.getRoot().one(ModalEvents.bodyRendered, () => button.prop('disabled', false));
+};
+
+/**
  * Open a form.
  *
  * @param {HTMLElement} link
@@ -83,6 +105,7 @@ const open = (link) => {
         returnFocus: link,
     });
 
+    popup.addEventListener(popup.events.LOADED, () => showLoading(popup));
     popup.addEventListener(popup.events.FORM_SUBMITTED, (e) => {
         if (e.detail.confirm) {
             e.preventDefault();

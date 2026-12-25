@@ -31,6 +31,10 @@
 - Resetting a negative balance saved a transaction with a negative amount, now it is a credit of the debt.
 - The tellers of the top up options no longer call a function that is deprecated on Moodle 5.3.
 - The email link of the referral page has the site name, the gift and the sign up link instead of raw placeholders.
+- New referral page: the link and the code with copy and share buttons, how the program works, the gifts received and waiting, and the invited friends. It no longer says that a gift waits after it was received, and administrators see why the program does not work, for example that the gift is 0.
+- The tabs of the wallet page and of the wallet summary load without a new page, and so does the search for a user in the tab of the managers. The address changes with the tab, so a reload, a bookmark and the back button work.
+- The quick top up values are cards with what the user receives, saves and pays.
+- The popups show a loading icon until the form is there.
 
 ## V 6.3.3 ##
 - The same code as 6.3.2, with a version number in the format that the Moodle Marketplace accepts.
