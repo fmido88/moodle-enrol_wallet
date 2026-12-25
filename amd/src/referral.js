@@ -27,7 +27,7 @@
  * @param {string} id the id of the referral page
  */
 export const init = (id) => {
-    const button = document.querySelector(`#${id} [data-action="share-referral"]`);
+    const button = document.querySelector('#' + id + ' [data-action="share-referral"]');
 
     if (!button || !navigator.share) {
         return;
@@ -36,6 +36,6 @@ export const init = (id) => {
     button.classList.remove('d-none');
     button.addEventListener('click', () => {
         // Closing the share window is not an error.
-        navigator.share({url: document.getElementById(`${id}-url`).value}).catch(() => null);
+        navigator.share({url: document.getElementById(id + '-url').value}).catch(() => null);
     });
 };

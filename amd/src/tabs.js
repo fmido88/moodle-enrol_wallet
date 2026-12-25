@@ -85,7 +85,7 @@ export const init = (id) => {
     const activate = (url) => {
         const links = [...root.querySelectorAll('[data-region="tabs"] .nav-link')];
         const getTab = (link) => new URL(link.href).searchParams.get(param);
-        const active = links.find((link) => getTab(link) === url.searchParams.get(param)) ?? links[0];
+        const active = links.find((link) => getTab(link) === url.searchParams.get(param)) || links[0];
 
         links.forEach((link) => {
             link.classList.toggle('active', link === active);
@@ -98,8 +98,8 @@ export const init = (id) => {
         });
 
         // Another form of the page, such as the period of the report, keeps the open tab.
-        document.querySelectorAll(`form input[type="hidden"][name="${param}"]`).forEach((input) => {
-            input.value = getTab(active) ?? '';
+        document.querySelectorAll('form input[type="hidden"][name="' + param + '"]').forEach((input) => {
+            input.value = getTab(active) || '';
         });
     };
 
@@ -157,7 +157,7 @@ export const init = (id) => {
     window.history.replaceState({url: current.href}, '');
 
     window.addEventListener('popstate', (e) => {
-        const url = new URL(e.state?.url ?? window.location.href);
+        const url = new URL(e.state?.url || window.location.href);
 
         // An anchor in the same tab is not another tab.
         if (withoutHash(url) !== withoutHash(current)) {
@@ -167,7 +167,8 @@ export const init = (id) => {
 
     document.addEventListener('click', (e) => {
         const link = e.target.closest(
-            `#${id} [data-region="tabs"] a.nav-link, #${id} [data-region="tab-links"] a[href], a[data-tablink="${id}"]`
+            '#' + id + ' [data-region="tabs"] a.nav-link, #' + id
+                + ' [data-region="tab-links"] a[href], a[data-tablink="' + id + '"]'
         );
 
         if (!link || e.ctrlKey || e.metaKey || e.shiftKey) {
