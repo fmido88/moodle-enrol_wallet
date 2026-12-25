@@ -1315,6 +1315,29 @@ final class balance_op_test extends \advanced_testcase {
     }
 
     /**
+     * The sign up fee has its own description, also when a reason is given.
+     *
+     * @covers ::debit
+     */
+    public function test_debit_description_of_signup_fee(): void {
+        global $DB;
+
+        if (!\core_component::get_component_directory('auth_wallet')) {
+            $this->markTestSkipped('The description strings belong to auth_wallet, which is not installed.');
+        }
+        $this->resetAfterTest();
+
+        $user = $this->getDataGenerator()->create_user();
+        (new balance_op($user->id))->credit(100);
+        $op = new balance_op($user->id);
+        $this->assertTrue($op->debit(10, balance_op::D_AUTH_FEE, 0, 'Winter term'));
+
+        $description = $DB->get_field('enrol_wallet_transactions', 'descripe', ['id' => $op->get_transaction_id()]);
+        $this->assertStringContainsString(get_string('debitfee_desc', 'auth_wallet'), $description);
+        $this->assertStringContainsString('Winter term', $description);
+    }
+
+    /**
      * Reading a balance has no lock, so it must not write: it would put old numbers over an operation of another request.
      * @covers \enrol_wallet\local\wallet\balance::__construct
      */

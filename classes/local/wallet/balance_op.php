@@ -624,7 +624,7 @@ class balance_op extends balance {
                 break;
 
             case self::D_AUTH_FEE:
-                $desc = get_string('debitfee_desc', 'auth_wallet');
+                $description = get_string('debitfee_desc', 'auth_wallet');
                 break;
 
             case self::D_AUTH_EXTRA_FEE:

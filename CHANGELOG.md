@@ -35,6 +35,9 @@
 - The tabs of the wallet page and of the wallet summary load without a new page, and so does the search for a user in the tab of the managers. The address changes with the tab, so a reload, a bookmark and the back button work.
 - The quick top up values are cards with what the user receives, saves and pays.
 - The popups show a loading icon until the form is there.
+- The links to edit the enrolments of many courses are on the dashboard only for managers who can open these pages.
+- The page to edit the enrolments of many courses gave a warning on a site without courses.
+- The transaction of a sign up fee kept only the given reason, now it also says that it is the fee.
 
 ## V 6.3.3 ##
 - The same code as 6.3.2, with a version number in the format that the Moodle Marketplace accepts.

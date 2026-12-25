@@ -277,6 +277,6 @@ class discount_rules {
         $select = '(timefrom <= :time1 OR timefrom = 0) AND (timeto >= :time2 OR timeto = 0)';
         $select .= ' AND bundle IS NOT NULL';
 
-        return $DB->get_records_select('enrol_wallet_cond_discount', $select, $params);
+        return $DB->get_records_select('enrol_wallet_cond_discount', $select, $params, 'bundle ASC, id ASC');
     }
 }

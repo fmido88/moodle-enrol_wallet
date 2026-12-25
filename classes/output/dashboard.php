@@ -18,6 +18,7 @@ namespace enrol_wallet\output;
 
 use core\chart_bar;
 use core\chart_series;
+use core\context\course;
 use core\context\system;
 use core\output\help_icon;
 use core\output\renderable;
@@ -338,6 +339,9 @@ class dashboard implements renderable, templatable {
         $ismoodle = (int)config::make()->walletsource === balance::MOODLE;
         $can = fn (string ...$names): bool => has_all_capabilities(array_map(fn ($n) => "enrol/wallet:$n", $names), $context);
 
+        // The pages of the enrolments check the right to manage them on the front page.
+        $canbulk = $can('bulkedit') && has_capability('enrol/wallet:manage', course::instance(SITEID));
+
         return [
             'balances' => [
                 ['chargingoptions', manage::CHARGE, $can('creditdebit'), 'fa-circle-plus', 'charge'],
@@ -359,8 +363,8 @@ class dashboard implements renderable, templatable {
                 ['coupon_usage', reports::COUPONS_USAGE, $ismoodle && $can('viewcoupon'), 'fa-clock-rotate-left'],
             ],
             'enrolments' => [
-                ['bulkeditor', manage::BULKENROLMENTS, $can('bulkedit'), 'fa-user-pen'],
-                ['walletbulk', manage::BULKINSTANCES, $can('bulkedit'), 'fa-graduation-cap'],
+                ['bulkeditor', manage::BULKENROLMENTS, $canbulk, 'fa-user-pen'],
+                ['walletbulk', manage::BULKINSTANCES, $canbulk, 'fa-graduation-cap'],
             ],
             'settings' => [
                 ['conditionaldiscount_link_desc', manage::CONDITIONAL_DISCOUNT, $can('config', 'manage'), 'fa-percent'],

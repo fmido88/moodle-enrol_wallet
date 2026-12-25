@@ -483,7 +483,7 @@ $string['lowbalancenotify_desc'] = 'If enabled and the user\'s balance is smalle
 $string['lowerletters'] = 'lower case';
 
 $string['mainbalance'] = 'Main balance: ';
-$string['manualrefundboxlabel'] = 'Check the following box to display the top up options.';
+$string['manualrefundboxlabel'] = 'Tick this box to see the ways to top up.';
 $string['maxavailable'] = 'Max available limit';
 $string['maxenrolled'] = 'Max enrolled users';
 $string['maxenrolled_help'] = 'Specifies the maximum number of users that can enrol. 0 means no limit.';

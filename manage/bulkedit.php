@@ -46,6 +46,7 @@ $form = new MoodleQuickForm('courses', 'post', actions::BULKENROLMENTS->url());
 
 // Prepare the course selector.
 $courses = get_courses('all', 'c.sortorder ASC', 'c.id, c.fullname');
+$options = [];
 
 foreach ($courses as $course) {
     if ($course->id == 1) {

@@ -98,6 +98,16 @@ final class dashboard_test extends \advanced_testcase {
         $this->assertCount(1, $data['groups']);
         $this->assertCount(2, $data['groups'][0]['links']);
 
+        // The pages of the enrolments need the right to manage them on the front page too.
+        $names = fn (): array => array_merge(...array_map(
+            fn ($group) => array_column($group['links'], 'key'),
+            array_values(dashboard::get_groups())
+        ));
+        assign_capability('enrol/wallet:bulkedit', CAP_ALLOW, $roleid, \context_system::instance());
+        $this->assertNotContains('bulkeditor', $names());
+        assign_capability('enrol/wallet:manage', CAP_ALLOW, $roleid, \context_system::instance());
+        $this->assertContains('bulkeditor', $names());
+
         $this->setAdminUser();
         $data = (new dashboard())->export_for_template($PAGE->get_renderer('core'));
         $this->assertCount(4, $data['cards']);

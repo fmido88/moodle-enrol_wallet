@@ -164,7 +164,8 @@ final class output_classes_test extends \advanced_testcase {
         $this->assertIsArray($data);
         $this->assertFalse($data['hasbundles']);
 
-        // What the user receives, pays and saves, with and without a discount.
+        // What the user receives, pays and saves. Only a user can see the category.
+        $this->setUser($this->getDataGenerator()->create_user());
         $config = config::make();
         $config->conditionaldiscount_apply = 1;
         $config->currency = 'EGP';
@@ -178,7 +179,8 @@ final class output_classes_test extends \advanced_testcase {
         ]);
         $data = $bundles->export_for_template($renderer);
         $this->assertCount(2, $data['bundles']);
-        $bundle = array_column($data['bundles'], null, 'receive')['200.00 EGP'];
+        $this->assertSame(['100.00 EGP', '200.00 EGP'], array_column($data['bundles'], 'receive'));
+        $bundle = $data['bundles'][1];
         $this->assertSame(['160.00 EGP', '40.00 EGP', '20'], [$bundle['pay'], $bundle['save'], $bundle['discount']]);
         $html = $renderer->render($bundles);
         $this->assertStringContainsString('For 4 courses', $html);

@@ -486,7 +486,7 @@ $string['lowbalancenotify_desc'] = 'إذا تم تمكينه وكان رصيد �
 $string['lowerletters'] = 'أحرف صغيرة';
 
 $string['mainbalance'] = 'الرصيد الرئيسي: ';
-$string['manualrefundboxlabel'] = 'حدد المربع التالي لعرض خيارات الشحن.';
+$string['manualrefundboxlabel'] = 'حدد هذا المربع لعرض طرق الشحن.';
 $string['maxavailable'] = 'الحد الأقصى المتاح';
 $string['maxenrolled'] = 'الحد الأقصى للمستخدمين المسجلين';
 $string['maxenrolled_help'] = 'يحدد الحد الأقصى لعدد المستخدمين الذين يمكنهم التسجيل. 0 يعني عدم وجود حد.';
