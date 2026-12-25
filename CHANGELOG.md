@@ -9,6 +9,7 @@
 - Credit or debit a user, move a balance and undo a transaction open in a popup from the dashboard, the reports and the wallet page. The pages are still there.
 - The wallet page has the balance with the main actions on top, and tabs that load only when they are opened. The tab of the managers finds a user and has the actions for this user. Old links to a tab still work.
 - The amounts keep their order in right to left languages.
+- "More details" opens after "Show balance" in the form to credit or debit a user. It never did because of a script error.
 - New page "Move balance between categories" in the dashboard: move money of a user from one balance to another, also from a deleted category, or change it between refundable and non-refundable. A reason is required, both sides are in the transactions, and the total does not change.
 - New page "Change many balances" in the dashboard: add or take the same amount for up to 500 users or a cohort at once, with a preview before anything is changed. A debit never makes a balance negative.
 - New page "Undo a transaction or clear a debt" in the dashboard, also linked from each manual transaction in the report: undo a manual credit or debit one time, with the extra of the discount rules, or set a negative main balance to 0. A reason is required.

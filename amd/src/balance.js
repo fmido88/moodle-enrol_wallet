@@ -44,10 +44,12 @@ function getData(holder, userInput) {
 
         request[0].done((data) => {
             holder.innerHTML = data.details;
-            let uniqIdHolder = holder.querySelector('[data-identifier=uniqid');
-            let uniqId = uniqIdHolder.getAttribute('data-uniqid');
+            // Make the link of more details work.
+            const uniqIdHolder = holder.querySelector('[data-uniqid]');
 
-            expenders(uniqId);
+            if (uniqIdHolder) {
+                expenders(uniqIdHolder.dataset.uniqid);
+            }
         });
     }
 }
