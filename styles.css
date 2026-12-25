@@ -225,9 +225,9 @@
     border-radius: 50%;
 }
 
-/* The charts take the height of their box, and must not be wider than the page. */
-.enrol-wallet-charts .chart-image {
+/* The charts take the size of their box. The theme Boost gives them 46% of the window, also in a narrow column. */
+.enrol-wallet-charts .chart-area .chart-image {
     position: relative;
+    width: 100%;
     height: 18rem;
-    min-width: 0;
 }
