@@ -284,7 +284,8 @@ class dashboard implements renderable, templatable {
                     'label' => get_string("dashboard_$name", 'enrol_wallet', self::DAYS),
                     'value' => helper::money($now[$type]),
                     'note'  => $change === null ? '' : get_string('dashboard_change', 'enrol_wallet', [
-                        'change' => ($change > 0 ? '+' : '') . $change . '%',
+                        // The marks around it keep the sign in its place in right to left languages.
+                        'change' => "\u{2066}" . ($change > 0 ? '+' : '') . $change . "%\u{2069}",
                         'days'   => self::DAYS,
                     ]),
                     'url'   => reports::TRANSACTIONS->out(),
