@@ -84,6 +84,22 @@ final class popups_test extends \advanced_testcase {
     }
 
     /**
+     * The scripts of the form are sent with the popup, for the id that its form has.
+     */
+    public function test_charge_scripts(): void {
+        config::make()->conditionaldiscount_apply = 1;
+        $this->getDataGenerator()->get_plugin_generator('enrol_wallet')->create_discount_rule(['cond' => 1000, 'percent' => 10]);
+
+        $result = dynamic_form::execute(charge_popup::class, 'userid=' . get_admin()->id);
+        $this->assertFalse($result['submitted']);
+        $this->assertSame(1, preg_match('/<form[^>]* id="([^"]+)"/', $result['html'], $match));
+
+        foreach (['balance', 'cdiscount'] as $module) {
+            $this->assertMatchesRegularExpression("~enrol_wallet/$module'.*{$match[1]}~", $result['javascript']);
+        }
+    }
+
+    /**
      * The rules of the page are the rules of the popup.
      */
     public function test_charge_errors(): void {

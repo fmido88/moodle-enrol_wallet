@@ -54,6 +54,24 @@ class charger_form extends topup_form {
     }
 
     /**
+     * Add the scripts of the form. For a popup Moodle keeps only the ones that are added while it is rendered.
+     *
+     * @param  string $formid    the id attribute of the form element.
+     * @param  bool   $discounts the form has the discount rules.
+     * @return void
+     */
+    public static function add_scripts(string $formid, bool $discounts): void {
+        global $PAGE;
+
+        $PAGE->requires->js_call_amd('enrol_wallet/balance', 'init', ['formid' => $formid]);
+
+        if ($discounts) {
+            // Display the actual value to charge the wallet with.
+            $PAGE->requires->js_call_amd('enrol_wallet/cdiscount', 'init', ['formid' => $formid, 'formType' => 'charge']);
+        }
+    }
+
+    /**
      * Add the fields of the form. The page and the popup have the same ones.
      *
      * @param  \MoodleQuickForm $mform
@@ -63,8 +81,6 @@ class charger_form extends topup_form {
      * @return void
      */
     public static function add_fields(\MoodleQuickForm $mform, string $formid, $customdata = null, bool $inpopup = false): void {
-        global $PAGE;
-
         $hook = new \enrol_wallet\hook\before_charger_form_definition($mform, $customdata);
         \core\di::get(\core\hook\manager::class)->dispatch($hook);
         // Check the conditional discount.
@@ -108,7 +124,7 @@ class charger_form extends topup_form {
         $mform->addElement('checkbox', 'neg', get_string('debitnegative', 'enrol_wallet'));
         $mform->hideIf('neg', 'op', 'neq', 'debit');
 
-        if (!empty($cdenabled)) {
+        if (!empty($i)) {
             // Empty div used by js to display the calculated final value.
             $enter = get_string('entervalue', 'enrol_wallet');
             $attributes = ['data-holder' => 'calculated-value', 'style' => 'font-weight: 700;'];
@@ -131,14 +147,11 @@ class charger_form extends topup_form {
 
         $buttons[] = $mform->createElement('button', 'displaybalance', get_string('showbalance', 'enrol_wallet'));
         $mform->addGroup($buttons);
-        $PAGE->requires->js_call_amd('enrol_wallet/balance', 'init', ['formid' => $formid]);
 
         $mform->addElement('html', '<div data-purpose="balance-holder"></div>');
 
-        if (!empty($i)) {
-            // Add some js code to display the actual value to charge the wallet with.
-            $args = ['formid' => $formid, 'formType' => 'charge'];
-            $PAGE->requires->js_call_amd('enrol_wallet/cdiscount', 'init', $args);
+        if (!$inpopup) {
+            self::add_scripts($formid, !empty($i));
         }
     }
 

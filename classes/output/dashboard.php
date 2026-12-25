@@ -24,6 +24,7 @@ use core\output\renderable;
 use core\output\renderer_base;
 use core\output\templatable;
 use core\url;
+use core_text;
 use enrol_wallet\local\config;
 use enrol_wallet\local\reports\ledger;
 use enrol_wallet\local\urls\manage;
@@ -194,7 +195,8 @@ class dashboard implements renderable, templatable {
         return array_values(array_map(fn (stdClass $record): array => [
             'user'        => $userid ? '' : fullname($record),
             'userurl'     => $userid ? '' : reports::TRANSACTIONS->out(['userid' => $record->userid]),
-            'description' => shorten_text(strip_tags(format_string($record->descripe ?? '')), 140),
+            // The template escapes it.
+            'description' => shorten_text(core_text::entities_to_utf8(format_string($record->descripe ?? '')), 140),
             'time'        => userdate($record->timecreated, get_string('strftimedatetimeshort', 'langconfig')),
             'amount'      => helper::money($record->type === 'debit' ? -$record->amount : (float)$record->amount, true),
             'iscredit'    => $record->type !== 'debit',

@@ -128,7 +128,7 @@ final class dashboard_test extends \advanced_testcase {
         $op = new balance_op($user->id);
         $op->credit(50);
         $DB->set_field('enrol_wallet_transactions', 'timecreated', time() - 40 * DAYSECS);
-        $op->credit(75);
+        $op->credit(75, balance_op::OTHER, 0, 'Maths & <b>physics</b>');
 
         $data = (new dashboard())->export_for_template($renderer);
         $this->assertFalse($data['hasalerts']);
@@ -137,6 +137,9 @@ final class dashboard_test extends \advanced_testcase {
         $this->assertSame('', $data['cards'][3]['note']);
         $this->assertCount(2, $data['latest']);
         $this->assertStringStartsWith('+75', $data['latest'][0]['amount']);
+        $html = $renderer->render_from_template('enrol_wallet/dashboard', $data);
+        $this->assertStringContainsString('Maths &amp; physics', $html);
+        $this->assertStringNotContainsString('&amp;amp;', $html);
 
         $generator = $this->getDataGenerator()->get_plugin_generator('enrol_wallet');
         $coupons = [

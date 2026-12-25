@@ -56,6 +56,8 @@ Feature: Charge the wallet of a user
       | Value        | 100           |
       | Select users | Student One   |
       | Reason       | Welcome bonus |
+    And I click on "Show balance" "button" in the "Credit or debit a wallet" "dialogue"
+    And I should see "Main balance" in the "Credit or debit a wallet" "dialogue"
     And I click on "Continue" "button" in the "Credit or debit a wallet" "dialogue"
     Then I should see "You are about to add an amount of 100"
     And the wallet balance of "student1" should be "0"

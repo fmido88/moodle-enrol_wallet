@@ -51,6 +51,14 @@ class charge_popup extends dynamic_form {
     }
 
     #[\Override()]
+    public function render() {
+        $html = parent::render();
+        charger_form::add_scripts((string)$this->_form->getAttribute('id'), $this->_form->elementExists('discount_rule_1'));
+
+        return $html;
+    }
+
+    #[\Override()]
     public function validation($data, $files) {
         return charger_form::check_operation($data) + parent::validation($data, $files);
     }
