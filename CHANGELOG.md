@@ -35,7 +35,7 @@
 - The tabs of the wallet page and of the wallet summary load without a new page, and so does the search for a user in the tab of the managers. The address changes with the tab, so a reload, a bookmark and the back button work.
 - The quick top up values are cards with what the user receives, saves and pays.
 - The popups show a loading icon until the form is there.
-- Transactions chart: it fits a phone, the money taken is a positive number in red and the money added is in green, also on the dashboard.
+- Transactions chart: it fits a phone, the money taken is a positive number in red and the money added is in green, also on the dashboard. Without transactions there is no empty chart and no script error.
 - The links to edit the enrolments of many courses are on the dashboard only for managers who can open these pages.
 - The page to edit the enrolments of many courses gave a warning on a site without courses.
 - The transaction of a sign up fee kept only the given reason, now it also says that it is the fee.

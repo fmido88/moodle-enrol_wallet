@@ -293,12 +293,18 @@ class transaction_chart implements renderable {
     }
 
     /**
-     * Get the rendered chart.
+     * Get the rendered chart, nothing if there are no transactions.
      * @param  core_renderer $output
      * @return string
      */
     public function get_output(core_renderer $output): string {
         $charts = $this->get_chart();
+
+        // A chart without values is a script error.
+        if (empty($charts[0]->get_labels())) {
+            return '';
+        }
+
         $ch1 = $output->render($charts[0]);
         $ch2 = $output->render($charts[1]);
 

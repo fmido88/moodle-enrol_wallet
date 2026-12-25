@@ -72,11 +72,15 @@ final class transaction_chart_test extends \advanced_testcase {
         $this->resetAfterTest();
         $this->setAdminUser();
 
+        // No transactions, no charts.
+        $report = system_report_factory::create(transactions::class, \core\context\system::instance());
+        $this->assertSame('', (new transaction_chart($report))->get_output($PAGE->get_renderer('core')));
+
         $user = $this->getDataGenerator()->create_user();
         $this->credit_at($user->id, 0, 50, 0);
         (new balance_op($user->id))->debit(20, balance_op::OTHER, 0, 'Test');
 
-        $chart = new transaction_chart(system_report_factory::create(transactions::class, \core\context\system::instance()));
+        $chart = new transaction_chart($report);
         $series = [];
 
         foreach ($chart->get_chart()[0]->get_series() as $item) {
