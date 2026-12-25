@@ -74,7 +74,8 @@ class charger_form extends topup_form {
             $i = discount_rules::add_discounts_to_form($mform);
         }
 
-        if (!$inpopup) {
+        // The page of the form has its own title too.
+        if (!$inpopup && ($customdata['title'] ?? true)) {
             $mform->addElement('header', 'main', get_string('chargingoptions', 'enrol_wallet'));
         }
 

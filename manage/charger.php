@@ -50,7 +50,7 @@ if (empty($return)) {
 $page = management_page::setup(manage::CHARGE, get_string('chargingoptions', 'enrol_wallet'), ['result' => $result]);
 
 // Only to validate the results.
-$mform = new enrol_wallet\form\charger_form();
+$mform = new enrol_wallet\form\charger_form(null, ['title' => false]);
 $confirm = optional_param('confirm', false, PARAM_BOOL);
 $submit = optional_param('submit', false, PARAM_BOOL);
 

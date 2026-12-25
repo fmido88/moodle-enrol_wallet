@@ -41,7 +41,7 @@
         <i class="fa fa-gauge-high fa-fw" aria-hidden="true"></i> {{#str}}wallet_opendashboard, enrol_wallet{{/str}}
     </a>
     {{#cancharge}}
-    <a class="btn btn-outline-secondary" href="{{chargeurl}}" data-walletform="charge">
+    <a class="btn btn-secondary" href="{{chargeurl}}" data-walletform="charge">
         <i class="fa fa-circle-plus fa-fw" aria-hidden="true"></i> {{#str}}dashboard_charge, enrol_wallet{{/str}}
     </a>
     {{/cancharge}}
@@ -57,20 +57,20 @@
         {{{balance}}}
         <div class="d-flex flex-wrap gap-2 mt-3">
             {{#chargeurl}}
-            <a class="btn btn-outline-secondary" href="{{chargeurl}}" data-walletform="charge" data-userid="{{id}}">
+            <a class="btn btn-secondary" href="{{chargeurl}}" data-walletform="charge" data-userid="{{id}}">
                 {{#str}}dashboard_charge, enrol_wallet{{/str}}
             </a>
             {{/chargeurl}}
             {{#moveurl}}
-            <a class="btn btn-outline-secondary" href="{{moveurl}}" data-walletform="move" data-userid="{{id}}">
+            <a class="btn btn-secondary" href="{{moveurl}}" data-walletform="move" data-userid="{{id}}">
                 {{#str}}movebalance, enrol_wallet{{/str}}
             </a>
             {{/moveurl}}
             {{#correcturl}}
-            <a class="btn btn-outline-secondary" href="{{correcturl}}">{{#str}}correct, enrol_wallet{{/str}}</a>
+            <a class="btn btn-secondary" href="{{correcturl}}">{{#str}}correct, enrol_wallet{{/str}}</a>
             {{/correcturl}}
             {{#transactionsurl}}
-            <a class="btn btn-outline-secondary" href="{{transactionsurl}}">{{#str}}transactions, enrol_wallet{{/str}}</a>
+            <a class="btn btn-secondary" href="{{transactionsurl}}">{{#str}}transactions, enrol_wallet{{/str}}</a>
             {{/transactionsurl}}
         </div>
     </div>

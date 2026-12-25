@@ -34,7 +34,7 @@
     {{#hastools}}
     <nav class="d-flex flex-wrap gap-2" aria-label="{{#str}}dashboard_related, enrol_wallet{{/str}}">
         {{#tools}}
-        <a class="btn btn-sm {{#current}}btn-primary{{/current}}{{^current}}btn-outline-secondary{{/current}}" href="{{url}}"
+        <a class="btn btn-sm {{#current}}btn-primary{{/current}}{{^current}}btn-secondary{{/current}}" href="{{url}}"
             {{#current}}aria-current="page"{{/current}} {{#form}}data-walletform="{{form}}"{{/form}}>
             <i class="fa {{icon}} fa-fw" aria-hidden="true"></i> {{label}}
         </a>

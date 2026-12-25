@@ -222,7 +222,7 @@ if ($valid) {
     }
 
     echo $OUTPUT->render_from_template('enrol_wallet/nav_tabs', ['tabs' => $tabs]);
-    echo $OUTPUT->heading(get_string("summary_tab_$table", 'enrol_wallet'), 3);
+    echo $OUTPUT->heading(get_string("summary_tab_$table", 'enrol_wallet'), 3, 'visually-hidden');
 
     $rows = $getrows($table);
     // The minus stays on the left of the number in right to left languages.

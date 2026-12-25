@@ -148,7 +148,7 @@ class wallet_tabs implements renderable, templatable {
         $link = html_writer::link(
             reports::TRANSACTIONS->url(),
             get_string('transactions_details', 'enrol_wallet'),
-            ['class' => 'btn btn-outline-secondary mb-3']
+            ['class' => 'btn btn-secondary mb-3']
         );
 
         return $link . $report->output();

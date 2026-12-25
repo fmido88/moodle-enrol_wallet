@@ -194,7 +194,7 @@ class dashboard implements renderable, templatable {
         return array_values(array_map(fn (stdClass $record): array => [
             'user'        => $userid ? '' : fullname($record),
             'userurl'     => $userid ? '' : reports::TRANSACTIONS->out(['userid' => $record->userid]),
-            'description' => shorten_text(strip_tags(format_string($record->descripe ?? '')), 90),
+            'description' => shorten_text(strip_tags(format_string($record->descripe ?? '')), 140),
             'time'        => userdate($record->timecreated, get_string('strftimedatetimeshort', 'langconfig')),
             'amount'      => helper::money($record->type === 'debit' ? -$record->amount : (float)$record->amount, true),
             'iscredit'    => $record->type !== 'debit',
