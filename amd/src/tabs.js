@@ -24,6 +24,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import Ajax from 'core/ajax';
 import Fragment from 'core/fragment';
 import Pending from 'core/pending';
 import Templates from 'core/templates';
@@ -35,11 +36,12 @@ import Templates from 'core/templates';
  * @param {URL} url
  * @return {Promise<{html: string, js: string}>}
  */
-const getContent = ({callback, contextid}, url) => new Promise((resolve, reject) => {
-    Fragment.loadFragment('enrol_wallet', callback, contextid, Object.fromEntries(url.searchParams))
-        .done((html, js) => resolve({html, js}))
-        .fail(reject);
-});
+const getContent = async({page}, url) => {
+    const params = [...url.searchParams].map(([name, value]) => ({name, value}));
+    const {html, javascript} = await Ajax.call([{methodname: 'enrol_wallet_get_tab', args: {page, params}}])[0];
+
+    return {html, js: Fragment.processCollectedJavascript(javascript)};
+};
 
 /**
  * Get the url without the anchor.

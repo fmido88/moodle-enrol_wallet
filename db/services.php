@@ -80,6 +80,13 @@ $functions = [
         'type'        => 'write',
         'services'    => [MOODLE_OFFICIAL_MOBILE_SERVICE],
     ],
+    'enrol_wallet_get_tab' => [
+        'classname'   => 'enrol_wallet\external\get_tab',
+        'description' => 'Get the content of a tab of the wallet page or the wallet summary',
+        'type'        => 'read',
+        'services'    => [],
+        'ajax'        => true,
+    ],
     'enrol_wallet_get_offer_form_fragment' => [
         'classname'   => 'enrol_wallet\external\offers_form',
         'methodname'  => 'get_form_fragment',

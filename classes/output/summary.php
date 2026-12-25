@@ -309,8 +309,7 @@ class summary implements renderable, templatable {
 
         return [
             'uniqid'    => html_writer::random_id('wallettabs'),
-            'callback'  => 'summary_tab',
-            'contextid' => system::instance()->id,
+            'page'      => 'summary',
             'param'     => 'table',
             // The form of the period has other parameters.
             'pageurl'   => reports::SUMMARY->out($this->get_params($this->table)),

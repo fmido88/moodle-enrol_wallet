@@ -19,14 +19,13 @@
 
     Tabs that load their content without a new page. Without scripts, or in a new window, they are links.
 
-    The callback is a fragment of this plugin which gets the parameters of the url. The param is the name of the url
+    The page is the one that the web service enrol_wallet_get_tab knows, it gets the parameters of the url. The param is the name of the url
     parameter that has the name of the tab.
 
     Example context (json):
     {
         "uniqid": "tabs1",
-        "callback": "summary_tab",
-        "contextid": 1,
+        "page": "summary",
         "param": "table",
         "pageurl": "https://example.com/enrol/wallet/reports/summary.php?table=months",
         "tabs": [
@@ -35,7 +34,7 @@
         "content": ""
     }
 }}
-<div id="{{uniqid}}" data-callback="{{callback}}" data-contextid="{{contextid}}" data-param="{{param}}" data-url="{{pageurl}}">
+<div id="{{uniqid}}" data-page="{{page}}" data-param="{{param}}" data-url="{{pageurl}}">
     {{> enrol_wallet/nav_tabs }}
     <div class="position-relative">
         <div class="position-absolute top-0 start-50 translate-middle-x mt-4 d-none" data-region="tab-loading" role="status">

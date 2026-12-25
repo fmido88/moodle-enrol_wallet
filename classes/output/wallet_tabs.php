@@ -280,8 +280,7 @@ class wallet_tabs implements renderable, templatable {
 
         return [
             'uniqid'      => html_writer::random_id('wallettabs'),
-            'callback'    => 'wallet_tab',
-            'contextid'   => system::instance()->id,
+            'page'        => 'wallet',
             'param'       => 'tab',
             'pageurl'     => $this->get_url()->out(false),
             'balance'     => (new wallet_balance($USER->id))->export_for_template($output),

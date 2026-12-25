@@ -189,45 +189,6 @@ final class output_classes_test extends \advanced_testcase {
     }
 
     /**
-     * The tabs that are loaded without a new page: the same content, and the same checks.
-     * @covers ::enrol_wallet_output_fragment_wallet_tab
-     * @covers ::enrol_wallet_output_fragment_summary_tab
-     * @covers \enrol_wallet\output\summary
-     */
-    public function test_tab_fragments(): void {
-        global $CFG;
-        require_once("$CFG->dirroot/enrol/wallet/lib.php");
-        $this->resetAfterTest();
-        config::make()->referral_enabled = 1;
-        config::make()->referral_amount = 20;
-        $user = $this->getDataGenerator()->create_user(['firstname' => 'Managed', 'lastname' => 'Student']);
-        (new balance_op($user->id))->credit(20);
-
-        $this->setAdminUser();
-        $html = enrol_wallet_output_fragment_wallet_tab(['tab' => 'manage', 'userid' => (string)$user->id]);
-        $this->assertStringContainsString('Managed Student', $html);
-        $html = enrol_wallet_output_fragment_wallet_tab(['tab' => 'referral']);
-        $this->assertStringContainsString('enrol-wallet-referral', $html);
-
-        // The table is the same as in the page, and an unknown one is the first.
-        $html = enrol_wallet_output_fragment_summary_tab(['table' => 'sources']);
-        $this->assertStringContainsString(get_string('summary_tab_sources', 'enrol_wallet'), $html);
-        $this->assertStringContainsString('20.00', $html);
-        $html = enrol_wallet_output_fragment_summary_tab(['table' => 'other']);
-        $this->assertStringContainsString(get_string('summary_tab_months', 'enrol_wallet'), $html);
-        // The start is after the end.
-        $html = enrol_wallet_output_fragment_summary_tab(['start' => '2000000', 'end' => '1000000']);
-        $this->assertStringNotContainsString('<table', $html);
-
-        // A student gets the first tab in place of the one of the managers, and no summary.
-        $this->setUser($user);
-        $html = enrol_wallet_output_fragment_wallet_tab(['tab' => 'manage']);
-        $this->assertStringContainsString(get_string('wallet_latest', 'enrol_wallet'), $html);
-        $this->expectException(\required_capability_exception::class);
-        enrol_wallet_output_fragment_summary_tab([]);
-    }
-
-    /**
      * Test helper class.
      * @covers \enrol_wallet\output\helper
      */

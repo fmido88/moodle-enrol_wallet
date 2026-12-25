@@ -185,45 +185,6 @@ function enrol_wallet_extend_navigation_frontpage(navigation_node $parentnode, s
 }
 
 /**
- * The content of a tab of the wallet page.
- * @param  array  $args the parameters of the url of the tab.
- * @return string
- */
-function enrol_wallet_output_fragment_wallet_tab(array $args): string {
-    global $PAGE;
-
-    $tabs = new \enrol_wallet\output\wallet_tabs(
-        clean_param($args['tab'] ?? '', PARAM_ALPHA),
-        clean_param($args['userid'] ?? 0, PARAM_INT),
-        clean_param($args[\enrol_wallet\output\referral_page::PAGEPARAM] ?? 0, PARAM_INT)
-    );
-    // The forms return to this page, and not to the web service.
-    $PAGE->set_url($tabs->get_url());
-
-    return $tabs->get_content(\enrol_wallet\output\helper::get_wallet_renderer());
-}
-
-/**
- * A table of the wallet summary.
- * @param  array  $args the parameters of the url of the tab.
- * @return string
- */
-function enrol_wallet_output_fragment_summary_tab(array $args): string {
-    global $PAGE;
-
-    require_capability('enrol/wallet:transaction', context_system::instance());
-
-    $PAGE->set_url(\enrol_wallet\local\urls\reports::SUMMARY->url());
-    $summary = new \enrol_wallet\output\summary(
-        clean_param($args['table'] ?? '', PARAM_ALPHA),
-        clean_param($args['start'] ?? 0, PARAM_INT),
-        clean_param($args['end'] ?? 0, PARAM_INT)
-    );
-
-    return $summary->get_content(\enrol_wallet\output\helper::get_wallet_renderer());
-}
-
-/**
  * Extend the signup form to add the referral code.
  * @param  MoodleQuickForm $mform
  * @return void
