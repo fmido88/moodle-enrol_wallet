@@ -81,68 +81,6 @@
     width: max-content;
     margin: 25%;
 }
-.enrol-wallet-bundle-button {
-    padding: 0;
-    height: 100%;
-    width: 100%;
-    background: linear-gradient(153deg, rgb(255 255 255) 5%, rgb(196 185 201) 43%, rgb(255 255 255) 100%);
-}
-.enrol-wallet-bundle-button:hover {
-    background: linear-gradient(207deg, rgb(255 255 255) 5%, rgb(196 185 201) 43%, rgb(255 255 255) 100%);
-}
-.enrol-wallet-bundles {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: center;
-    align-content: center;
-    align-items: stretch;
-}
-.enrol-wallet-bundles .bundle-button-wrapper {
-    flex: 1 1 auto;
-    min-width: 30%;
-    width: max-content;
-    padding: 0.3rem;
-}
-.enrol-wallet-ribbon {
-    display: block;
-    position: relative;
-    overflow: hidden;
-    height: 100%;
-    border-radius: inherit;
-}
-.enrol-wallet-ribbon .bundle-inner {
-    display: block;
-    padding: 24px 39px 0 10px;
-    position: relative;
-    z-index: 1;
-}
-.enrol-wallet-ribbon .bundle-inner .price {
-    color: #fff;
-    text-shadow: 1px 1px #000, -1px -1px #000, -1px 1px #000, 1px -1px #000;
-}
-.enrol-wallet-ribbon span.ribbon {
-    width: 100%;
-    top: 12%;
-    right: -43%;
-    position: absolute;
-    display: block;
-    background: #cb3737;
-    font-size: 130%;
-    color: #fff;
-    text-align: center;
-}
-[dir='ltr'] .enrol-wallet-ribbon span.ribbon {
-    transform: rotate(45deg);
-    -webkit-transform: rotate(45deg);
-    -ms-transform: rotate(45deg);
-}
-[dir='rtl'] .enrol-wallet-ribbon span.ribbon {
-    transform: rotate(315deg);
-    -webkit-transform: rotate(315deg);
-    -ms-transform: rotate(315deg);
-}
-
 @media (min-width: 768px) {
 
     #page-enrol-wallet-confirm #region-main .generalbox:first-of-type {
@@ -201,198 +139,6 @@
     overflow-x: auto;
 }
 
-.enrol_wallet_topup .accordion .accordion__title {
-    display: block;
-    font-size: 1.1rem;
-    text-transform: uppercase;
-    font-weight: 700;
-    border-bottom: 1px solid #0002;
-    padding: 20px 10px;
-    margin-top: 10px;
-    transition: all 0.25s ease;
-    cursor: pointer;
-    background-color: #96cbcb;
-    border-radius: 30px 30px;
-}
-
-.enrol_wallet_topup .accordion .accordion__title input {
-    appearance: none;
-}
-
-.enrol_wallet_topup .accordion .accordion__title:after {
-    text-transform: unset;
-    transition: all 0.25s ease;
-    font-weight: 900;
-    content: '\2B9E';
-    float: right;
-    margin-right: 10px;
-}
-
-.enrol_wallet_topup .accordion .accordion__title:has(input:checked) {
-    color: rgb(255 219 166);
-    background-color: #005145;
-    border-radius: 30px 30px 0 0;
-}
-
-.enrol_wallet_topup .accordion .accordion__title:has(input:checked):after {
-    font-weight: 900;
-    content: '\2B9F';
-    float: right;
-    margin-right: 10px;
-}
-
-.enrol_wallet_topup .accordion .accordion__text {
-    overflow: hidden;
-    max-height: 0;
-    transition: all .5s ease-in-out;
-}
-
-.enrol_wallet_topup .accordion .accordion__title:has(input:checked) + .accordion__text {
-    max-height: 1080px;
-    overflow-y: auto;
-}
-
-#page-enrol-wallet-extra-referral .row {
-    border-radius: 10px;
-}
-#page-enrol-wallet-extra-referral .shareReferral {
-    display: flex;
-    flex-flow: column;
-    width: 100%;
-}
-
-#page-enrol-wallet-extra-referral .shareSocial {
-    display: flex;
-    flex-flow: row;
-    align-items: center;
-    margin-bottom: 30px;
-}
-
-@media (max-width: 767px) {
-    #page-enrol-wallet-extra-referral .shareSocial {
-        flex-flow: column;
-    }
-}
-#page-enrol-wallet-extra-referral .shareSocial .socialTitle {
-    margin: 0 15px 0 0;
-    font-size: 20px;
-}
-
-@media (max-width: 767px) {
-    #page-enrol-wallet-extra-referral .shareSocial .socialTitle {
-        margin-bottom: 15px;
-        text-align: center;
-    }
-}
-#page-enrol-wallet-extra-referral .shareSocial .socialList {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    /* justify-content: flex-start; */
-    justify-content: center;
-    flex-flow: row wrap;
-}
-#page-enrol-wallet-extra-referral .shareSocial .socialList li {
-    margin: 5px;
-}
-#page-enrol-wallet-extra-referral .shareSocial .socialList li:first-child {
-    padding-left: 0;
-}
-#page-enrol-wallet-extra-referral .shareSocial .socialList li a {
-    position: relative;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    width: 50px;
-    height: 50px;
-    border-radius: 100%;
-    text-decoration: none;
-    background-color: #999;
-    color: #fff;
-    transition: 0.35s;
-}
-#page-enrol-wallet-extra-referral .shareSocial .socialList li a i {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform-origin: top left;
-    transform: scale(1) translate(-50%, -50%);
-    transition: 0.35s;
-}
-#page-enrol-wallet-extra-referral .shareSocial .socialList li a:hover i {
-    transform: scale(1.5) translate(-50%, -50%);
-}
-#page-enrol-wallet-extra-referral .shareSocial .socialList li:nth-child(1) a {
-    background-color: #135cb6;
-}
-#page-enrol-wallet-extra-referral .shareSocial .socialList li:nth-child(2) a {
-    background-color: #075e54;
-}
-#page-enrol-wallet-extra-referral .shareSocial .socialList li:nth-child(3) a {
-    background-color: #26617c;
-}
-#page-enrol-wallet-extra-referral .shareSocial .socialList li:nth-child(4) a {
-    background-color: #111;
-}
-#page-enrol-wallet-extra-referral .shareLink .permalink {
-    position: relative;
-    border-radius: 30px;
-}
-#page-enrol-wallet-extra-referral .shareLink .permalink .textLink {
-    padding: 12px 60px 12px 30px;
-    font-size: 14px;
-    letter-spacing: 0.3px;
-    width: 100%;
-}
-#page-enrol-wallet-extra-referral .shareLink .permalink .copyLink {
-    position: absolute;
-    top: 50%;
-    right: 25px;
-    cursor: pointer;
-    transform: translateY(-50%);
-    border: none;
-    background: none;
-}
-#page-enrol-wallet-extra-referral .shareLink .permalink .copyLink:hover:after {
-    opacity: 1;
-    transform: translateY(0) translateX(-50%);
-}
-#page-enrol-wallet-extra-referral .shareLink .permalink .copyLink:after {
-    content: attr(title);
-    width: 140px;
-    bottom: -40px;
-    left: 50%;
-    padding: 5px;
-    border-radius: 4px;
-    font-size: 0.8rem;
-    opacity: 0;
-    pointer-events: none;
-    position: absolute;
-    background-color: #000;
-    color: #fff;
-    transform: translateY(-10px) translateX(-50%);
-    transition: all 300ms ease;
-    text-align: center;
-    z-index: 1100;
-}
-#page-enrol-wallet-extra-referral .shareLink .permalink .copyLink i {
-    font-size: 18px;
-    color: #9500d8;
-}
-
-@media (min-width: 1100px) {
-    #page-enrol-wallet-extra-referral .referral-page-content .rui-img-rounded--lg {
-        position: relative;
-    }
-    #page-enrol-wallet-extra-referral .referral-page-content .rui-img-rounded--lg img {
-        transform: scale(1.6);
-        position: absolute;
-        top: 4px;
-        right: 80px;
-    }
-}
-
 .enrol-wallet-offers-courses {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
@@ -447,4 +193,34 @@
 .enrol-wallet-min0 {
     min-width: 0;
     overflow-wrap: anywhere;
+}
+
+/* The quick top up values. */
+.enrol-wallet-bundles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+    gap: 0.75rem;
+}
+
+/* The numbers of the steps of the referral program. */
+.enrol-wallet-steps {
+    counter-reset: enrol-wallet-step;
+    display: grid;
+    gap: 0.75rem;
+}
+
+.enrol-wallet-steps li {
+    counter-increment: enrol-wallet-step;
+    display: flex;
+    gap: 0.75rem;
+}
+
+.enrol-wallet-steps li::before {
+    content: counter(enrol-wallet-step);
+    flex: 0 0 2rem;
+    height: 2rem;
+    line-height: calc(2rem - 2px);
+    text-align: center;
+    border: 1px solid currentcolor;
+    border-radius: 50%;
 }

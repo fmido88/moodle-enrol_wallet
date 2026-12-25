@@ -17,29 +17,31 @@
 {{!
     @template enrol_wallet/topup-options-accordion
 
-    TODO describe template topup-options-accordion
+    The ways to top up the wallet, one of them is open.
 
     Example context (json):
     {
+        "uniqid": "1",
+        "items": [{"key": "coupons", "label": "Topup your wallet by coupons.", "content": "", "show": true}]
     }
 }}
 <div class="accordion" id="topup-accordion-{{uniqid}}">
     {{#items}}
     <div class="accordion-item">
-        <h2 class="accordion-header" id="heading-{{key}}-{{uniqid}}">
-        <button class="accordion-button"
-                type="button"
-                data-bs-toggle="collapse" data-toggle="collapse"
-                data-bs-target="#{{key}}-{{uniqid}}" data-target="#{{key}}-{{uniqid}}"
-                aria-expanded="{{#show}}ture{{/show}}{{^show}}false{{/show}}"
-                aria-controls="{{key}}-{{uniqid}}">
-            {{label}}
-        </button>
-        </h2>
+        <h4 class="accordion-header" id="heading-{{key}}-{{uniqid}}">
+            <button class="accordion-button {{^show}}collapsed{{/show}}"
+                    type="button"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#{{key}}-{{uniqid}}"
+                    aria-expanded="{{#show}}true{{/show}}{{^show}}false{{/show}}"
+                    aria-controls="{{key}}-{{uniqid}}">
+                {{label}}
+            </button>
+        </h4>
         <div id="{{key}}-{{uniqid}}"
-            class="accordion-collapse collapse {{#show}}show{{/show}}"
-            aria-labelledby="heading-{{key}}-{{uniqid}}"
-            data-bs-parent="#topup-accordion-{{uniqid}}" data-parent="#topup-accordion-{{uniqid}}">
+             class="accordion-collapse collapse {{#show}}show{{/show}}"
+             aria-labelledby="heading-{{key}}-{{uniqid}}"
+             data-bs-parent="#topup-accordion-{{uniqid}}">
             <div class="accordion-body">
                 {{{content}}}
             </div>

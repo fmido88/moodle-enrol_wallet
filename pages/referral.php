@@ -22,41 +22,34 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-use enrol_wallet\local\config;
 use enrol_wallet\local\urls\pages;
+use enrol_wallet\output\helper;
+use enrol_wallet\output\referral_page;
 
 require_once('../../../config.php');
 
-$isparent = false;
-
-if (file_exists("$CFG->dirroot/auth/parent/auth.php")) {
-    require_once("$CFG->dirroot/auth/parent/auth.php");
-    $authparent = new auth_plugin_parent();
-    $isparent = $authparent->is_parent($USER);
-}
-
-if ($isparent) {
-    redirect(new moodle_url('/'), get_string('referral_noparents', 'enrol_wallet'));
-}
-
-if (empty(config::make()->referral_enabled)) {
-    redirect(new moodle_url('/'), get_string('referral_not_enabled', 'enrol_wallet'));
-}
-
-// Adding some security.
 require_login(null, false);
 
-pages::REFERRAL->set_page_url_to_me();
+if ($reason = referral_page::get_blocked_reason($USER)) {
+    redirect(new moodle_url('/'), $reason);
+}
 
-$context = context_user::instance($USER->id);
-$PAGE->set_context($context);
+$url = pages::REFERRAL->url();
+$title = get_string('referral_user', 'enrol_wallet');
+$page = optional_param(referral_page::PAGEPARAM, 0, PARAM_INT);
 
-$PAGE->set_title(get_string('referral_user', 'enrol_wallet'));
-$PAGE->set_heading(get_string('referral_user', 'enrol_wallet'));
-$PAGE->set_pagelayout('frontpage');
+$PAGE->set_context(context_system::instance());
+$PAGE->set_url($url);
+$PAGE->set_title($title);
+$PAGE->set_heading($title);
+$PAGE->navbar->ignore_active();
+$PAGE->navbar->add(get_string('mywallet', 'enrol_wallet'), pages::WALLET->url());
+$PAGE->navbar->add($title, $url);
+
+$renderer = helper::get_wallet_renderer();
 
 echo $OUTPUT->header();
 
-enrol_wallet\output\pages::process_referral_page();
+echo $renderer->render(new referral_page($USER, $url, $page));
 
 echo $OUTPUT->footer();

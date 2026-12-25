@@ -27,8 +27,10 @@ namespace enrol_wallet;
 
 use enrol_wallet\local\config;
 use enrol_wallet\local\referral\code;
+use enrol_wallet\local\referral\hold;
 use enrol_wallet\local\utils\timedate;
-use enrol_wallet\output\pages;
+use enrol_wallet\output\helper;
+use enrol_wallet\output\referral_page;
 
 /**
  * Tests for referral program.
@@ -45,7 +47,7 @@ final class referral_test extends \advanced_testcase {
     /**
      * Test referral code generation and validation.
      * @covers \enrol_wallet\local\referral\code::get_code_record()
-     * @covers \enrol_wallet\output\pages::process_referral_page()
+     * @covers \enrol_wallet\output\referral_page
      */
     public function test_generate_referral_code(): void {
         global $DB;
@@ -53,26 +55,23 @@ final class referral_test extends \advanced_testcase {
 
         $user = $this->getDataGenerator()->create_user();
 
-        ob_start();
-        pages::process_referral_page($user->id);
-        $output = ob_get_clean();
-
-        $this->assertStringContainsStringIgnoringCase('not enabled', $output);
+        $this->assertSame(get_string('referral_not_enabled', 'enrol_wallet'), referral_page::get_blocked_reason($user));
         $this->assertFalse($DB->record_exists(code::TABLE, ['userid' => $user->id]));
 
         $this->enable_referral();
 
-        ob_start();
-        pages::process_referral_page($user->id);
-        $output = ob_get_clean();
+        $this->assertSame('', referral_page::get_blocked_reason($user));
+        $this->assertNotSame('', referral_page::get_blocked_reason(guest_user()));
 
-        $this->assertStringContainsStringIgnoringCase('no past referrals', $output);
+        $output = $this->render_page($user);
+
+        $this->assertStringContainsString(get_string('noreferraldata', 'enrol_wallet'), $output);
         $this->assertTrue($DB->record_exists(code::TABLE, ['userid' => $user->id]));
 
         $codes[] = code::get_code_record($user->id)->code;
 
         // The email link has the site name and the sign up link, not the placeholders.
-        $this->assertSame(1, preg_match('/href=.(mailto:[^\'"]+)/', $output, $matches));
+        $this->assertSame(1, preg_match('/href="(mailto:[^"]+)/', $output, $matches));
         $mail = rawurldecode(html_entity_decode($matches[1], ENT_QUOTES));
         $this->assertStringNotContainsString('{$a', $mail);
         $this->assertStringContainsString(format_string(get_site()->fullname), $mail);
@@ -85,6 +84,91 @@ final class referral_test extends \advanced_testcase {
             $this->assertFalse(\in_array($code, $codes));
             $codes[] = $code;
         }
+    }
+
+    /**
+     * Render the referral page of a user.
+     * @param  \stdClass $user
+     * @param  int       $page the page of the list of friends.
+     * @return string
+     */
+    protected function render_page(\stdClass $user, int $page = 0): string {
+        $url = \enrol_wallet\local\urls\pages::REFERRAL->url();
+
+        return helper::get_wallet_renderer()->render(new referral_page($user, $url, $page));
+    }
+
+    /**
+     * The invited friends, the gifts and the limit in the referral page.
+     * @covers \enrol_wallet\output\referral_page
+     */
+    public function test_referral_page(): void {
+        global $DB, $PAGE;
+        $this->resetAfterTest();
+        $PAGE->set_url('/');
+        $this->enable_referral(3);
+        config::make()->currency = 'EGP';
+
+        $generator = $this->getDataGenerator();
+        $user = $generator->create_user(['firstname' => 'Host', 'lastname' => 'User']);
+        $friend = $generator->create_user(['firstname' => 'First', 'lastname' => 'Friend']);
+        $this->setUser($user);
+
+        $invite = fn (string $username) => (new hold(0, (object)[
+            'referrer' => $user->id, 'referred' => $username, 'amount' => 50,
+        ]))->create();
+        $gift = $invite($friend->username);
+        $invite('deleteduser');
+
+        $export = fn (\stdClass $user, int $page = 0): array => (new referral_page(
+            $user,
+            \enrol_wallet\local\urls\pages::REFERRAL->url(),
+            $page
+        ))->export_for_template(helper::get_wallet_renderer());
+
+        // Nothing is received yet, so there is no date of the gift.
+        $data = $export($user);
+        $this->assertSame([get_string('unknownuser'), 'First Friend'], array_column($data['friends'], 'name'));
+        $this->assertSame(['', ''], array_column($data['friends'], 'received'));
+        $this->assertEquals([2, '0.00 EGP', '100.00 EGP', 3], array_column($data['cards'], 'value'));
+        $this->assertTrue($data['canshare']);
+        $this->assertSame('', $data['gift']);
+        $this->assertSame('', $data['pagingbar']);
+        $this->assertSame([], $data['problems']);
+
+        // The friend sees the waiting gift only until it is received.
+        $waiting = get_string('referral_holdgift', 'enrol_wallet', ['name' => 'Host User', 'amount' => '50.00 EGP']);
+        $this->assertSame($waiting, $export($friend)['gift']);
+        $gift->released = true;
+        $gift->update();
+        $this->assertSame('', $export($friend)['gift']);
+        $data = $export($user);
+        $this->assertNotSame('', $data['friends'][1]['received']);
+        $this->assertEquals([2, '50.00 EGP', '50.00 EGP', 3], array_column($data['cards'], 'value'));
+
+        // The limit is reached.
+        $DB->set_field(code::TABLE, 'usetimes', 3, ['userid' => $user->id]);
+        $this->assertFalse($export($user)['canshare']);
+        $output = $this->render_page($user);
+        $this->assertStringContainsString(get_string('mobile_referralfull', 'enrol_wallet'), $output);
+        $this->assertStringNotContainsString('mailto:', $output);
+
+        // The list has pages.
+        for ($i = 0; $i < referral_page::PERPAGE; $i++) {
+            $invite("friend$i");
+        }
+        $this->assertCount(referral_page::PERPAGE, $export($user)['friends']);
+        $this->assertCount(2, $export($user, 1)['friends']);
+        $this->assertStringContainsString(referral_page::PAGEPARAM . '=1', $this->render_page($user));
+
+        // Without a gift there is nothing to share, and those who can fix it are told.
+        config::make()->referral_amount = 0;
+        $data = $export($user);
+        $this->assertFalse($data['canshare']);
+        $this->assertSame([], $data['problems']);
+        $this->setAdminUser();
+        set_config('registerauth', '');
+        $this->assertCount(2, $export($user)['problems']);
     }
 
     /**

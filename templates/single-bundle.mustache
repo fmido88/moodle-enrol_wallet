@@ -17,7 +17,7 @@
 {{!
     @template enrol_wallet/single-bundle
 
-    Single bundle button template.
+    A quick top up value: what the user receives, saves and pays.
 
     Example context (json):
     {
@@ -25,47 +25,38 @@
         "method": "post",
         "url": "https://example.com",
         "id": "456",
+        "params": [{"name": "value", "value": "200"}],
         "discount": "20",
-        "after": "80",
-        "before": "100",
-        "currency": "EGP",
-        "category": "sample",
-        "description": "example discount"
+        "receive": "200.00 EGP",
+        "pay": "160.00 EGP",
+        "save": "40.00 EGP",
+        "category": "Site",
+        "description": "Enough for 4 courses"
     }
 }}
-
-<div class="bundle-button-wrapper">
-    <form method="{{method}}" action="{{url}}" {{#formid}}id="{{formid}}"{{/formid}} style="height:100%;">
-        {{#params}}
-            <input type="hidden" name="{{name}}" value="{{value}}">
-        {{/params}}
-        <button type="submit" class="btn {{#primary}}btn-primary{{/primary}}{{^primary}}btn-secondary{{/primary}} p-0 enrol-wallet-bundle-button"
-            id="{{id}}"
-            {{#tooltip}}title="{{tooltip}}"{{/tooltip}}
-            {{#disabled}}disabled{{/disabled}}
-            {{#attributes}} {{name}}="{{value}}" {{/attributes}}>
-            <span class="enrol-wallet-ribbon">
-                <span class="ribbon">{{discount}}%</span>
-                <span class="bundle-inner text-dark">
-                    <span class="h5">{{#str}} topupbundle, enrol_wallet {{/str}}</span>
-                    <br>
-                    <span dir="ltr">
-                        <strong class="h4 text-primary font-weight-bold">{{after}} {{currency}}</strong>
-                        <del style="font-size:small;">{{before}} {{currency}}</del>
-                    </span>
-                    <br>
-                    {{#str}} bundlevalidin, enrol_wallet {{/str}}
-                    <br>
-                    <span class="h6">{{{category}}}</span>
-                    <br>
-                    <span>{{{description}}}</span>
-                </span>
-            </span>
-        </button>
-        {{#hasenddate}}{{/hasenddate}}
-    </form>
-</div>
-{{#hasactions}}
-    {{> core/actions }}
-{{/hasactions}}
-
+<form class="enrol-wallet-bundle card" method="{{method}}" action="{{url}}" {{#formid}}id="{{formid}}"{{/formid}}>
+    {{#params}}
+    <input type="hidden" name="{{name}}" value="{{value}}">
+    {{/params}}
+    <div class="card-body d-flex flex-column gap-2">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+            <span class="text-muted">{{#str}}bundle_receive, enrol_wallet{{/str}}</span>
+            {{#discount}}
+            <span class="badge bg-success text-white">{{#str}}discounttier_off, enrol_wallet, {{discount}}{{/str}}</span>
+            {{/discount}}
+        </div>
+        <bdi dir="ltr" class="h3 mb-0 text-start">{{receive}}</bdi>
+        {{#description}}<div>{{{description}}}</div>{{/description}}
+        <div class="small text-muted">
+            <i class="fa fa-location-dot fa-fw" aria-hidden="true"></i> {{#str}}bundle_validin, enrol_wallet{{/str}} {{{category}}}
+        </div>
+        <div class="mt-auto pt-2">
+            {{#save}}
+            <div class="small text-success mb-1">{{#str}}bundle_save, enrol_wallet{{/str}} <bdi dir="ltr">{{save}}</bdi></div>
+            {{/save}}
+            <button type="submit" class="btn btn-primary w-100" id="{{id}}" {{#disabled}}disabled{{/disabled}}>
+                {{#str}}bundle_pay, enrol_wallet{{/str}} <bdi dir="ltr">{{pay}}</bdi>
+            </button>
+        </div>
+    </div>
+</form>

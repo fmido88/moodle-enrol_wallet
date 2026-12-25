@@ -14,122 +14,28 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * TODO describe module referral
+ * The share button of the device in the referral page. Browsers without it have the links to the apps.
  *
  * @module     enrol_wallet/referral
- * @copyright  2024 YOUR NAME <your@email.com>
+ * @copyright  2024 Mohammad Farouk <phun.for.physics@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import $ from 'jquery';
-// eslint-disable-next-line camelcase
-import {get_strings} from 'core/str';
-import Prefetch from 'core/prefetch';
-
-// Prefetch required string while the page loading.
-Prefetch.prefetchStrings('enrol_wallet', ['referral_copy_to_clipboard', 'referral_copied']);
-
-let copyTooltip;
-let copiedTooltip;
-let shareUrl;
-let copyButtonCode;
-let copyButtonUrl;
-let uniqueId;
 /**
+ * Show the button where the browser can share.
  *
+ * @param {string} id the id of the referral page
  */
-function shareOnFacebook() {
-    let fbBase = 'https://www.facebook.com/sharer/sharer.php?u=';
-    window.open(fbBase + encodeURIComponent(shareUrl), 'facebook-share-dialog', 'width=800,height=600');
-}
+export const init = (id) => {
+    const button = document.querySelector(`#${id} [data-action="share-referral"]`);
 
-/**
- *
- */
-function shareOnWhatsApp() {
-    window.open('https://wa.me/?text=' + encodeURIComponent(shareUrl));
-}
+    if (!button || !navigator.share) {
+        return;
+    }
 
-/**
- *
- */
-function shareOnTelegram() {
-    window.open('https://t.me/share/url?url=' + encodeURIComponent(shareUrl));
-}
-
-/**
- * Copy the text in the input value.
- * @param {string} target
- * @param {DOMElement} element
- */
-function copyText(target, element) {
-    let input = $('#' + target + '_' + uniqueId);
-
-    navigator.clipboard.writeText(input[0].value);
-
-    element.setAttribute('title', copiedTooltip);
-}
-
-const resetTooltip = (element) => {
-    element.setAttribute('title', copyTooltip);
-};
-
-/**
- * Add listeners to copy and sharing buttons.
- */
-function addListeners() {
-    copyButtonUrl.addEventListener('click', () => {
-        copyText('url', copyButtonUrl);
+    button.classList.remove('d-none');
+    button.addEventListener('click', () => {
+        // Closing the share window is not an error.
+        navigator.share({url: document.getElementById(`${id}-url`).value}).catch(() => null);
     });
-    copyButtonUrl.addEventListener('mouseleave', () => {
-        resetTooltip(copyButtonUrl);
-    });
-    copyButtonCode.addEventListener('click', () => {
-        copyText('code', copyButtonCode);
-    });
-    copyButtonCode.addEventListener('mouseleave', () => {
-        resetTooltip(copyButtonCode);
-    });
-
-    $('a[href="#shareOnFacebook"]').on("click", () => {
-        shareOnFacebook();
-    });
-    $('a[href="#shareOnTelegram"]').on("click", () => {
-        shareOnTelegram();
-    });
-    $('a[href="#shareOnWhatsApp"]').on("click", () => {
-        shareOnWhatsApp();
-    });
-}
-
-/**
- * Initiate the module.
- *
- * @param {string} url the referral url
- * @param {string} id the unique id of the template
- */
-export const init = (url, id) => {
-    var strings = [
-        {
-            key: 'referral_copy_to_clipboard',
-            component: 'enrol_wallet'
-        },
-        {
-            key: 'referral_copied',
-            component: 'enrol_wallet',
-        }
-    ];
-    get_strings(strings).then(function(results) {
-        copyTooltip = results[0];
-        copiedTooltip = results[1];
-        return true;
-    }).fail(() => {
-        return false;
-    });
-    shareUrl = url;
-    uniqueId = id;
-    copyButtonUrl = document.getElementById('copy_url_' + id);
-    copyButtonCode = document.getElementById('copy_code_' + id);
-
-    addListeners();
 };

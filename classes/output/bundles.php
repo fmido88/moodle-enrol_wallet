@@ -36,9 +36,9 @@ use stdClass;
 class bundles implements renderable, templatable {
     /**
      * Export a single bundle for template.
-     * @param  stdClass                                                                                   $record
-     * @param  renderer_base                                                                              $output
-     * @return array{after: float, before: mixed, currency: mixed, description: string, discount: string}
+     * @param  stdClass      $record
+     * @param  renderer_base $output
+     * @return array         empty if the category was deleted.
      */
     protected function export_single_bundle(stdClass $record, renderer_base $output): array {
         $before = $record->bundle;
@@ -61,11 +61,11 @@ class bundles implements renderable, templatable {
         $topupurl = pages::TOPUP->url((array)$data);
 
         $context = [
-            'discount'    => format_float($discount, 2, true, true),
-            'after'       => format_float($after, 2),
-            'before'      => format_float($before, 2),
+            'discount'    => $discount > 0 ? format_float($discount, 2, true, true) : '',
+            'receive'     => helper::money((float)$before),
+            'pay'         => helper::money((float)$after),
+            'save'        => $before > $after ? helper::money($before - $after) : '',
             'description' => $desc,
-            'currency'    => $data->currency,
         ];
 
         if (empty($data->category)) {
@@ -77,7 +77,7 @@ class bundles implements renderable, templatable {
                 // The category was deleted.
                 return [];
             }
-            $context['category'] = $category->get_nested_name();
+            $context['category'] = $category->get_nested_name(false);
         }
 
         $button = new single_button($topupurl, '');

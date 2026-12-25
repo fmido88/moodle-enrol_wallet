@@ -1,0 +1,171 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template enrol_wallet/referral_page
+
+    The referral page of a user: the link and the code to share, how it works, and the invited friends.
+
+    Example context (json):
+    {
+        "uniqid": "referral1",
+        "problems": [],
+        "gift": "",
+        "amount": "50.00 EGP",
+        "giftstep": "They enrol in a course, and you both get 50.00 EGP in the wallet.",
+        "hasgift": true,
+        "canshare": true,
+        "code": "something123",
+        "url": "https://example.com/login/signup.php?refcode=something123",
+        "sharelinks": [{"name": "WhatsApp", "icon": "fa-brands fa-whatsapp", "url": "https://wa.me/?text=Hello"}],
+        "cards": [{"label": "Friends who signed up", "value": "1"}],
+        "hasfriends": true,
+        "friends": [
+            {"name": "Student One", "amount": "50.00 EGP", "signedup": "24 December 2026", "released": true,
+             "received": "25 December 2026"}
+        ],
+        "pagingbar": ""
+    }
+}}
+<div class="enrol-wallet-referral" id="{{uniqid}}">
+    {{#problems}}
+    <div class="alert alert-warning">
+        <i class="fa fa-triangle-exclamation fa-fw" aria-hidden="true"></i>
+        <a class="alert-link" href="{{url}}">{{text}}</a>
+    </div>
+    {{/problems}}
+    {{#gift}}
+    <div class="alert alert-success">
+        <i class="fa fa-gift fa-fw" aria-hidden="true"></i> {{gift}}
+    </div>
+    {{/gift}}
+    {{#hasgift}}
+    <div class="row">
+        <div class="col-lg-7 mb-3">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h3 class="h4"><i class="fa fa-gift fa-fw text-primary" aria-hidden="true"></i> {{#str}}referral_title, enrol_wallet{{/str}}
+                        <bdi dir="ltr">{{amount}}</bdi></h3>
+                    {{#canshare}}
+                    <label class="mt-2" for="{{uniqid}}-url">{{#str}}referral_url, enrol_wallet{{/str}}</label>
+                    <div class="input-group mb-3">
+                        <input class="form-control" id="{{uniqid}}-url" type="text" dir="ltr" value="{{url}}" readonly>
+                        <button class="btn btn-primary" type="button" data-action="copytoclipboard"
+                                data-clipboard-target="#{{uniqid}}-url"
+                                data-clipboard-success-message="{{#str}}referral_copiedurl, enrol_wallet{{/str}}">
+                            <i class="fa fa-copy" aria-hidden="true"></i> {{#str}}referral_copyurl, enrol_wallet{{/str}}
+                        </button>
+                    </div>
+                    <label for="{{uniqid}}-code">{{#str}}referral_code, enrol_wallet{{/str}}</label>
+                    <div class="input-group">
+                        <input class="form-control" id="{{uniqid}}-code" type="text" dir="ltr" value="{{code}}" readonly
+                               aria-describedby="{{uniqid}}-codehelp">
+                        <button class="btn btn-secondary" type="button" data-action="copytoclipboard"
+                                data-clipboard-target="#{{uniqid}}-code"
+                                data-clipboard-success-message="{{#str}}referral_copiedcode, enrol_wallet{{/str}}">
+                            <i class="fa fa-copy" aria-hidden="true"></i> {{#str}}referral_copycode, enrol_wallet{{/str}}
+                        </button>
+                    </div>
+                    <p class="small text-muted mt-1" id="{{uniqid}}-codehelp">{{#str}}referral_codenote, enrol_wallet{{/str}}</p>
+                    <h4 class="h6">{{#str}}referral_shareon, enrol_wallet{{/str}}</h4>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button class="btn btn-secondary d-none" type="button" data-action="share-referral">
+                            <i class="fa fa-share-nodes" aria-hidden="true"></i> {{#str}}referral_share, enrol_wallet{{/str}}
+                        </button>
+                        {{#sharelinks}}
+                        <a class="btn btn-secondary" href="{{url}}" target="_blank" rel="noopener noreferrer">
+                            <i class="fa {{icon}}" aria-hidden="true"></i> {{name}}
+                        </a>
+                        {{/sharelinks}}
+                    </div>
+                    {{/canshare}}
+                    {{^canshare}}
+                    <p class="mb-0">{{#str}}mobile_referralfull, enrol_wallet{{/str}}</p>
+                    {{/canshare}}
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-5 mb-3">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h3 class="h5">{{#str}}referral_how, enrol_wallet{{/str}}</h3>
+                    <ol class="enrol-wallet-steps list-unstyled mb-0">
+                        <li>{{#str}}referral_step_send, enrol_wallet{{/str}}</li>
+                        <li>{{#str}}referral_step_signup, enrol_wallet{{/str}}</li>
+                        <li>{{{giftstep}}}</li>
+                    </ol>
+                </div>
+            </div>
+        </div>
+    </div>
+    {{/hasgift}}
+    {{^hasgift}}
+    <div class="alert alert-info">{{#str}}referral_nogift, enrol_wallet{{/str}}</div>
+    {{/hasgift}}
+    <div class="row">
+        {{#cards}}
+        <div class="col-6 col-lg mb-3">
+            <div class="card h-100">
+                <div class="card-body">
+                    <div class="small text-muted">{{label}}</div>
+                    <div class="h4 mb-0"><bdi dir="ltr">{{value}}</bdi></div>
+                </div>
+            </div>
+        </div>
+        {{/cards}}
+    </div>
+    <div class="card">
+        <div class="card-body">
+            <h3 class="h5">{{#str}}referral_past, enrol_wallet{{/str}}</h3>
+            {{#hasfriends}}
+            <ul class="list-unstyled mb-0">
+                {{#friends}}
+                <li class="d-flex justify-content-between gap-3 py-2 border-bottom">
+                    <div class="enrol-wallet-min0">
+                        <span class="fw-bold">{{name}}</span><br>
+                        <span class="small text-muted">{{#str}}referral_signedup, enrol_wallet, {{signedup}}{{/str}}</span>
+                    </div>
+                    <div class="text-end">
+                        <bdi dir="ltr" class="text-nowrap fw-bold {{#released}}text-success{{/released}}">{{amount}}</bdi><br>
+                        <span class="small text-muted">
+                            {{#released}}
+                            <i class="fa fa-check text-success" aria-hidden="true"></i>
+                            {{#str}}referral_receivedon, enrol_wallet, {{received}}{{/str}}
+                            {{/released}}
+                            {{^released}}
+                            <i class="fa fa-clock" aria-hidden="true"></i> {{#str}}referral_hold, enrol_wallet{{/str}}
+                            {{/released}}
+                        </span>
+                    </div>
+                </li>
+                {{/friends}}
+            </ul>
+            <div data-region="tab-links">{{{pagingbar}}}</div>
+            {{/hasfriends}}
+            {{^hasfriends}}
+            <p class="text-muted mb-0">{{#str}}noreferraldata, enrol_wallet{{/str}}</p>
+            {{/hasfriends}}
+        </div>
+    </div>
+</div>
+{{#canshare}}
+{{#js}}
+    require(['core/copy_to_clipboard']);
+    require(['enrol_wallet/referral'], function(referral) {
+        referral.init('{{uniqid}}');
+    });
+{{/js}}
+{{/canshare}}
