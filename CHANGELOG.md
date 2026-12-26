@@ -1,5 +1,10 @@
 # Wallet Enrollment for Moodle #
 ==========
+## Unreleased ##
+- An empty coupon code returns the user to the page of the form with a message. It opened a "403 Forbidden" page of the web server.
+- Coupon codes typed with Arabic or Persian digits are accepted, on the website and in the Moodle app.
+- The message of a coupon that does not exist gives the reason. The reason was missing.
+
 ## V 6.4.0 ##
 - New page "Wallet summary" for managers: the opening and closing balance, the money added and taken and the number of transactions by month, the same by source, what was paid and refunded in each course, the used coupons by type, and what the site owes now by category. Each table is in a tab and can be downloaded.
 - The transactions report has a new "Source" column and filter for managers.

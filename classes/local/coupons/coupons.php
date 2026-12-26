@@ -154,7 +154,7 @@ class coupons {
 
             if (!$couponrecord) {
                 $this->valid = false;
-                $this->error = get_string('coupon_notexist', 'enrol_wallet') . "($coupon)";
+                $this->error = get_string('coupon_notexist', 'enrol_wallet');
                 $this->coupon = new types\null_type($coupon);
 
                 return;
@@ -315,6 +315,8 @@ class coupons {
         if ($this->is_same_area_input($area, $areaid) && !empty($this->error)) {
             return $this->error;
         }
+        // Why the coupon was not loaded: coupons are disabled, or the message of the external source.
+        $loaderror = $this->error ?? '';
         unset($this->error);
 
         if (isguestuser($this->userid) || empty($this->userid)) {
@@ -339,8 +341,10 @@ class coupons {
 
         if ($this->coupon instanceof types\null_type) {
             self::count_failed_attempt($this->userid);
+            $this->valid = false;
+            $this->error = $loaderror ?: get_string('coupon_notexist', 'enrol_wallet');
 
-            return !empty($this->error) ? $this->error : get_string('coupon_notexist', 'enrol_wallet');
+            return $this->error;
         }
 
         if (!$this->check_enabled() || !$this->validate_record()) {
@@ -478,9 +482,42 @@ class coupons {
     }
 
     /**
+     * Clean a code typed in a form of the website. The Arabic and Persian digits are changed to 0-9 first,
+     * because PARAM_ALPHANUMEXT removes them.
+     *
+     * @param  string $input
+     * @return string empty if nothing of the input can be in a code.
+     */
+    public static function clean_code(string $input): string {
+        return clean_param(self::convert_digits($input), PARAM_ALPHANUMEXT);
+    }
+
+    /**
+     * Change the Arabic and Persian digits to 0-9.
+     *
+     * @param  string $input
+     * @return string
+     */
+    private static function convert_digits(string $input): string {
+        static $map = null;
+
+        if ($map === null) {
+            $map = [];
+
+            for ($i = 0; $i <= 9; $i++) {
+                // Arabic digits start at U+0660, and the Persian ones at U+06F0.
+                $map[mb_chr(0x0660 + $i, 'UTF-8')] = (string)$i;
+                $map[mb_chr(0x06F0 + $i, 'UTF-8')] = (string)$i;
+            }
+        }
+
+        return strtr($input, $map);
+    }
+
+    /**
      * Get the code to look for from what the user typed: a code can be written in groups ("AB12-CD34" or "AB12_CD34") for
      * easy reading and printing, and the separators and spaces are not part of it. A code saved with its own separators
-     * is still found as typed.
+     * is still found as typed. Arabic and Persian digits are read as 0-9.
      *
      * @param  string $input
      * @return string
@@ -488,10 +525,16 @@ class coupons {
     public static function resolve_code(string $input): string {
         global $DB;
 
-        $input = trim($input);
+        $typed = trim($input);
+        $input = self::convert_digits($typed);
 
         if ($input === '' || $DB->record_exists('enrol_wallet_coupons', ['code' => $input])) {
             return $input;
+        }
+
+        if ($typed !== $input && $DB->record_exists('enrol_wallet_coupons', ['code' => $typed])) {
+            // A code that was saved with these digits.
+            return $typed;
         }
 
         return preg_replace('/[\s_\-]+/u', '', $input);

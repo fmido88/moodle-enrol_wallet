@@ -645,13 +645,16 @@ final class applycoupon_form_test extends \advanced_testcase {
             'instanceid' => $instance->id,
             'courseid'   => $course->id,
             'cancel'     => false,
+            'url'        => '/enrol/index.php?id=' . $course->id . '&error=old',
         ];
 
         // Process the coupon data.
         $result = $form->process_coupon_data($formdata);
 
-        // Should return null for empty coupon.
-        $this->assertNull($result);
+        // Back to the same page with a message.
+        $this->assertInstanceOf(moodle_url::class, $result);
+        $this->assertSame('/enrol/index.php?id=' . $course->id, $result->out_as_local_url(false));
+        $this->assert_only_notification(get_string('coupon_empty', 'enrol_wallet'));
     }
 
     /**
@@ -833,6 +836,69 @@ final class applycoupon_form_test extends \advanced_testcase {
         }
 
         $this->assertEquals(0, (new balance($user->id))->get_main_balance());
+    }
+
+    /**
+     * An empty code, or one with nothing that can be in a code, returns to the page of the form with a message.
+     * @covers ::process_coupon_data
+     */
+    public function test_coupon_action_page_empty_code(): void {
+        $this->resetAfterTest();
+        config::make()->coupons = implode(',', [fixed::TYPE, category::TYPE]);
+        $user = $this->getDataGenerator()->create_user();
+        $this->setUser($user);
+
+        foreach (['', '   ', '--', "\u{0634}\u{0644}"] as $code) {
+            $redirect = $this->submit_topup_coupon($code);
+            $this->assertSame('/enrol/wallet/wallet.php', $redirect->out_as_local_url(false));
+            $this->assert_only_notification(get_string('coupon_empty', 'enrol_wallet'));
+        }
+        // It is not a wrong try.
+        $this->assertNull(get_user_preferences('enrol_wallet_couponfails', null, $user->id));
+    }
+
+    /**
+     * A code typed with Arabic or Persian digits is accepted.
+     * @covers ::process_coupon_data
+     */
+    public function test_coupon_action_page_arabic_digits(): void {
+        $this->resetAfterTest();
+        config::make()->coupons = implode(',', [fixed::TYPE, category::TYPE]);
+        $user = $this->getDataGenerator()->create_user();
+        $this->setUser($user);
+        generator::create_coupon_record(code: '1234', type: 'fixed', value: 40.0, maxusage: 10);
+        generator::create_coupon_record(code: 'AB56', type: 'fixed', value: 5.0, maxusage: 10);
+
+        $redirect = $this->submit_topup_coupon("\u{0661}\u{0662}\u{0663}\u{0664}");
+        $this->assertEmpty($redirect->param('error'), $redirect->param('error') ?? '');
+        $redirect = $this->submit_topup_coupon("AB\u{06F5}\u{06F6}");
+        $this->assertEmpty($redirect->param('error'), $redirect->param('error') ?? '');
+
+        $this->assertEquals(45, (new balance($user->id))->get_main_balance());
+    }
+
+    /**
+     * The message of a code that does not exist has the reason.
+     * @covers ::process_coupon_data
+     */
+    public function test_coupon_action_page_wrong_code(): void {
+        $this->resetAfterTest();
+        config::make()->coupons = implode(',', [fixed::TYPE, category::TYPE]);
+        $this->setUser($this->getDataGenerator()->create_user());
+
+        $this->submit_topup_coupon('NOSUCHCODE');
+
+        $reason = get_string('coupon_notexist', 'enrol_wallet');
+        $this->assert_only_notification(get_string('coupon_applyerror', 'enrol_wallet', $reason));
+    }
+
+    /**
+     * Check that one message is waiting for the user, and remove it.
+     * @param string $expected
+     */
+    protected function assert_only_notification(string $expected): void {
+        $messages = array_map(static fn($notification) => $notification->get_message(), \core\notification::fetch());
+        $this->assertSame([$expected], $messages);
     }
 
     /**

@@ -151,4 +151,39 @@ final class coupons_atomic_test extends \advanced_testcase {
         $this->assertSame('AB-12', coupons::resolve_code('AB-12'));
         $this->assertSame('', coupons::resolve_code('   '));
     }
+
+    /**
+     * Codes typed with Arabic or Persian digits find the coupon.
+     */
+    public function test_codes_with_arabic_digits_are_resolved(): void {
+        $this->resetAfterTest();
+        $this->create_coupon(5);
+
+        $this->assertSame('FX1', coupons::resolve_code("FX\u{0661}"));
+        $this->assertSame('FX1', coupons::resolve_code("FX-\u{06F1}"));
+
+        // All the digits, Arabic then Persian.
+        $arabic = "\u{0660}\u{0661}\u{0662}\u{0663}\u{0664}\u{0665}\u{0666}\u{0667}\u{0668}\u{0669}";
+        $persian = "\u{06F0}\u{06F1}\u{06F2}\u{06F3}\u{06F4}\u{06F5}\u{06F6}\u{06F7}\u{06F8}\u{06F9}";
+        $this->assertSame('0123456789', coupons::clean_code($arabic));
+        $this->assertSame('0123456789', coupons::clean_code($persian));
+        $this->assertSame('AB-12_c', coupons::clean_code('AB-12_c'));
+        $this->assertSame('scriptx', coupons::clean_code('<script>x'));
+        $this->assertSame('', coupons::clean_code("\u{0634}\u{0644}"));
+    }
+
+    /**
+     * A code that does not exist gives the reason, also after the area is set.
+     */
+    public function test_code_not_found_gives_the_reason(): void {
+        $this->resetAfterTest();
+        $this->create_coupon(5);
+        $this->setUser($this->getDataGenerator()->create_user());
+
+        $coupon = new coupons('NOSUCHCODE');
+        $expected = get_string('coupon_notexist', 'enrol_wallet');
+        $this->assertSame($expected, $coupon->validate_coupon(coupons::AREA_TOPUP));
+        $this->assertSame($expected, $coupon->get_error());
+        $this->assertFalse($coupon->is_valid());
+    }
 }

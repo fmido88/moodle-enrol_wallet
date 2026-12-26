@@ -113,7 +113,8 @@ class applycoupon_form extends \moodleform {
             $coupongroup[] = $mform->createElement('submit', 'submitcoupon', get_string('applycoupon', 'enrol_wallet'));
         }
 
-        $mform->setType('coupon', PARAM_ALPHANUMEXT);
+        // Cleaned by coupons::clean_code() before any use: PARAM_ALPHANUMEXT removes the Arabic digits.
+        $mform->setType('coupon', PARAM_RAW);
 
         if (empty($instance->cmid) && empty($instance->sectionid)) {
             $mform->addGroup($coupongroup, 'applycoupon', get_string('applycoupon', 'enrol_wallet'), null, false);
@@ -179,7 +180,14 @@ class applycoupon_form extends \moodleform {
         $area = $areaclass::AREA;
         $areaid = $areaclass::get_id_from_data($data);
 
-        $code = coupons::resolve_code((string)$data['coupon']);
+        $code = coupons::resolve_code(coupons::clean_code((string)($data['coupon'] ?? '')));
+
+        if ($code === '') {
+            $error = get_string('coupon_empty', 'enrol_wallet');
+
+            return $errors + ['applycoupon' => $error, 'coupons' => $error];
+        }
+
         $coupon = new coupons($code);
 
         $validate = $coupon->validate_coupon($area, $areaid);
@@ -195,7 +203,7 @@ class applycoupon_form extends \moodleform {
     /**
      * Process submitted coupon data.
      * @param  stdClass|array $data
-     * @return string|url
+     * @return url the page to return to.
      */
     public function process_coupon_data($data = null) {
         $data ??= $this->get_data() ?? [];
@@ -205,8 +213,8 @@ class applycoupon_form extends \moodleform {
         $cancel = $data['cancel'] ?? $this->optional_param('cancel', false, PARAM_BOOL);
         $url = $data['url'] ?? '';
         // The form accepts separators (- and _) to write codes in groups, they are not part of the code.
-        $data['coupon'] ??= $this->optional_param('coupon', null, PARAM_ALPHANUMEXT);
-        $data['coupon'] = coupons::resolve_code((string)$data['coupon']);
+        $data['coupon'] ??= $this->optional_param('coupon', null, PARAM_RAW);
+        $data['coupon'] = coupons::resolve_code(coupons::clean_code((string)$data['coupon']));
 
         $redirecturl = empty($url) ? new url('/') : new url($url);
 
@@ -217,8 +225,12 @@ class applycoupon_form extends \moodleform {
             redirect($redirecturl);
         }
 
-        if (empty($data['coupon'])) {
-            return null;
+        if ($data['coupon'] === '') {
+            // Nothing was typed, or nothing of it can be in a code: back to the same page with a message.
+            $redirecturl->remove_params('coupon', 'submitcoupon', 'error');
+            \core\notification::error(get_string('coupon_empty', 'enrol_wallet'));
+
+            return $redirecturl;
         }
 
         $couponutil = new coupons($data['coupon']);

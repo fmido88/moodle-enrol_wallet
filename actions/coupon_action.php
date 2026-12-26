@@ -23,6 +23,7 @@
  */
 
 use enrol_wallet\form\applycoupon_form;
+use enrol_wallet\local\coupons\coupons;
 use enrol_wallet\local\urls\actions;
 
 require_once(__DIR__ . '/../../../config.php');
@@ -36,7 +37,7 @@ require_sesskey();
 $data = [
     'cancel'       => optional_param('cancel', false, PARAM_BOOL),
     'submitcoupon' => optional_param('submitcoupon', false, PARAM_BOOL),
-    'coupon'       => required_param('coupon', PARAM_ALPHANUMEXT),
+    'coupon'       => coupons::clean_code(required_param('coupon', PARAM_RAW)),
     'instanceid'   => optional_param('instanceid', null, PARAM_INT),
     'cmid'         => optional_param('cmid', null, PARAM_INT),
     'sectionid'    => optional_param('sectionid', null, PARAM_INT),
