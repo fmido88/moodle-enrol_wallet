@@ -66,14 +66,14 @@
             </a>
         {{/walleturl}}
     {{/ currentuser}}
-    <div class="balance-card" style="direction: ltr;">
+    <div class="balance-card">
         {{#currentuser}}
             {{#str}} youhavebalance, enrol_wallet {{/str}}
         {{/currentuser}}
         <br>
         <strong>
             <span class="wallet-ballance" style="font-size: x-large;">
-                {{balance}} {{currency}}
+                <bdi dir="ltr">{{balance}} {{currency}}</bdi>
             </span>
         </strong>
         <br>
@@ -82,25 +82,25 @@
             <br>
         {{/currentuser}}
         <span class="wallet-ballance">
-            {{#str}} mainbalance, enrol_wallet {{/str}} {{main}} {{currency}}
+            {{#str}} mainbalance, enrol_wallet {{/str}} <bdi dir="ltr">{{main}} {{currency}}</bdi>
         </span>
         <br>
         <span class="wallet-ballance">
-            {{#str}} notrefund, enrol_wallet {{/str}} {{norefund}} {{currency}}
+            {{#str}} notrefund, enrol_wallet {{/str}} <bdi dir="ltr">{{norefund}} {{currency}}</bdi>
         </span>
         <br>
         {{#hasdetails}}
-            <a href="#" id="more-details-{{uniqid}}"> More Details </a>
+            <a href="#" id="more-details-{{uniqid}}">{{#str}} moredetails, enrol_wallet {{/str}}</a>
             <br>
         {{/hasdetails}}
         <div id="balance-details-{{uniqid}}" style="display:none;" class="enrol-wallet-balance-details">
             {{#catdetails}}
                 <div class="enrol-wallet-cat-balance">
                     <h5>{{ name }}</h5>
-                    <ul style="text-align: left;">
-                        <li><strong>{{#str}}total, enrol_wallet{{/str}}: {{total}}</strong></li>
-                        <li>{{#str}}refundable, enrol_wallet{{/str}}: {{refundable}}</li>
-                        <li>{{#str}}nonrefundable, enrol_wallet{{/str}}: {{nonrefundable}}</li>
+                    <ul class="text-start">
+                        <li><strong>{{#str}}total, enrol_wallet{{/str}}: <bdi dir="ltr">{{total}}</bdi></strong></li>
+                        <li>{{#str}}refundable, enrol_wallet{{/str}}: <bdi dir="ltr">{{refundable}}</bdi></li>
+                        <li>{{#str}}nonrefundable, enrol_wallet{{/str}}: <bdi dir="ltr">{{nonrefundable}}</bdi></li>
                     </ul>
                 </div>
             {{/catdetails}}

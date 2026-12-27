@@ -197,7 +197,8 @@ class courses_enrol_same_cat_offer extends offer_item {
 
         [$in, $inparams] = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED);
 
-        $sql = "SELECT ue.id, e.enrol
+        // Courses, not enrolments: a user can be enrolled in one course by more than one method.
+        $sql = "SELECT DISTINCT e.courseid
                   FROM {user_enrolments} ue
                   JOIN {enrol} e ON ue.enrolid = e.id
                  WHERE e.courseid $in
@@ -215,7 +216,7 @@ class courses_enrol_same_cat_offer extends offer_item {
         if ($this->activeonly) {
             $sql .= ' AND ue.status = :stat
                    AND (ue.timeend >= :now1 OR ue.timeend = 0)
-                   AND (ue.timestart <= :now2 OR ue.timeend = 0)';
+                   AND ue.timestart <= :now2';
             $params['now1'] = timedate::time();
             $params['now2'] = timedate::time();
             $params['stat'] = ENROL_USER_ACTIVE;
@@ -275,7 +276,7 @@ class courses_enrol_same_cat_offer extends offer_item {
         ];
         $mform->addElement('select', static::fname('condition', $i, $wrapper), '', $options);
 
-        $mform->addElement('advcheckbox', static::fname('aciveonly', $i, $wrapper), get_string('activeonly', 'enrol_wallet'));
+        $mform->addElement('advcheckbox', static::fname('activeonly', $i, $wrapper), get_string('activeonly', 'enrol_wallet'));
         $mform->addElement('advcheckbox', static::fname('walletonly', $i, $wrapper), get_string('walletonly', 'enrol_wallet'));
     }
 

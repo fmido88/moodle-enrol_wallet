@@ -22,8 +22,8 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-use enrol_wallet\local\urls\pages;
 use enrol_wallet\output\helper;
+use enrol_wallet\output\referral_page;
 use enrol_wallet\output\wallet_tabs;
 
 require_once('../../config.php');
@@ -32,19 +32,21 @@ require_once("$CFG->dirroot/enrol/wallet/locallib.php");
 require_login(null, false);
 
 $context = context_system::instance();
+$tab = optional_param('tab', wallet_tabs::DEFAULT_TAB, PARAM_ALPHA);
+$userid = optional_param('userid', 0, PARAM_INT);
+$page = optional_param(referral_page::PAGEPARAM, 0, PARAM_INT);
 
-$url = pages::WALLET->url();
-
-$PAGE->set_url($url);
 $PAGE->set_context($context);
+
+$tabs = new wallet_tabs($tab, $userid, $page);
+
+$PAGE->set_url($tabs->get_url());
 
 $title = get_string('wallet', 'enrol_wallet');
 
 $PAGE->set_heading($title);
 $PAGE->set_title("{$SITE->fullname} | $title");
 $PAGE->set_secondary_navigation(true, true);
-
-$tabs = new wallet_tabs();
 
 $renderer = helper::get_wallet_renderer();
 

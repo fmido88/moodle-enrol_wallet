@@ -82,11 +82,12 @@ class settings {
      * Load all settings and return them.
      * @param admin_root $admin
      *
-     * @return ?theme_boost_admin_settingspage_tabs
+     * @return theme_boost_admin_settingspage_tabs
      */
     public function load_all(admin_root $admin) {
         if (!$admin->fulltree) {
-            return null;
+            // The administration menu is built this way: it needs the page, not its settings.
+            return $this->settings;
         }
 
         $methods = get_class_methods($this);
@@ -110,6 +111,15 @@ class settings {
      */
     protected function load_source_settings_tab(admin_settingpage $page) {
         global $DB, $OUTPUT;
+
+        $link = html_writer::link(
+            manage::DASHBOARD->url(),
+            get_string('dashboard', 'enrol_wallet'),
+            ['class' => 'btn btn-secondary mb-2']
+        );
+        $about = get_string('dashboard_link_desc', 'enrol_wallet');
+        $page->add(new admin_setting_heading('enrol_wallet_dashboardlink', '', html_writer::div($link) . $about));
+
         // Adding an option to migrate credits, enrol instances and users enrollments from enrol_credit to enrol_wallet.
         $creditplugin = enrol_get_plugin('credit');
 
@@ -1089,5 +1099,29 @@ class settings {
         $page->hide_if('enrol_wallet/awardvalue', 'enrol_wallet/awardssite');
         $page->hide_if('enrol_wallet/awardcreteria', 'enrol_wallet/awards');
         $page->hide_if('enrol_wallet/awardvalue', 'enrol_wallet/awards');
+    }
+
+    /**
+     * What the Moodle app can do with the wallet.
+     * @param  admin_settingpage $page
+     * @return void
+     */
+    protected function load_mobileapp_settings_tab(admin_settingpage $page) {
+        $page->add(new admin_setting_heading(
+            'enrol_wallet_mobileapp',
+            get_string('mobileapp', 'enrol_wallet'),
+            get_string('mobile_heading_desc', 'enrol_wallet')
+        ));
+
+        foreach (['mobile_spend', 'mobile_coupons', 'mobile_weblink'] as $name) {
+            $setting = new admin_setting_configcheckbox(
+                "enrol_wallet/$name",
+                get_string($name, 'enrol_wallet'),
+                get_string("{$name}_desc", 'enrol_wallet'),
+                0
+            );
+            $setting->set_updatedcallback([mobile::class, 'settings_updated']);
+            $page->add($setting);
+        }
     }
 }

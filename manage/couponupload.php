@@ -26,6 +26,7 @@ use enrol_wallet\form\coupons_upload;
 use enrol_wallet\local\coupons\uploadcoupon\processor;
 use enrol_wallet\local\coupons\uploadcoupon\tracker;
 use enrol_wallet\local\urls\manage;
+use enrol_wallet\output\management_page;
 
 require_once('../../../config.php');
 require_once($CFG->libdir . '/adminlib.php');
@@ -38,10 +39,7 @@ require_capability('enrol/wallet:editcoupon', $context);
 
 $url = manage::UPLOAD_COUPONS->url();
 $heading = get_string('upload_coupons', 'enrol_wallet');
-$PAGE->set_context($context);
-$PAGE->set_title($heading);
-$PAGE->set_heading($heading);
-$PAGE->set_url($url);
+$page = management_page::setup(manage::UPLOAD_COUPONS, $heading);
 
 // Set up the form.
 $form = new coupons_upload();
@@ -50,7 +48,7 @@ if ($form->is_cancelled()) {
     redirect(new moodle_url('/'));
 }
 
-echo $OUTPUT->header();
+echo $page->header();
 
 // Display or process the form.
 if ($data = $form->get_data()) {

@@ -645,13 +645,16 @@ final class applycoupon_form_test extends \advanced_testcase {
             'instanceid' => $instance->id,
             'courseid'   => $course->id,
             'cancel'     => false,
+            'url'        => '/enrol/index.php?id=' . $course->id . '&error=old',
         ];
 
         // Process the coupon data.
         $result = $form->process_coupon_data($formdata);
 
-        // Should return null for empty coupon.
-        $this->assertNull($result);
+        // Back to the same page with a message.
+        $this->assertInstanceOf(moodle_url::class, $result);
+        $this->assertSame('/enrol/index.php?id=' . $course->id, $result->out_as_local_url(false));
+        $this->assert_only_notification(get_string('coupon_empty', 'enrol_wallet'));
     }
 
     /**
@@ -752,6 +755,7 @@ final class applycoupon_form_test extends \advanced_testcase {
         $_POST['instanceid'] = $instance->id;
         $_POST['courseid'] = $instance->courseid;
         $_POST['submitcoupon'] = true;
+        $_POST['sesskey'] = sesskey();
 
         $couponcode = 'TeStingCode251';
         $record = generator::create_coupon_record(
@@ -763,7 +767,7 @@ final class applycoupon_form_test extends \advanced_testcase {
 
         $_POST['coupon'] = $couponcode;
         $redirect = null;
-        include_once("{$CFG->dirroot}/enrol/wallet/actions/coupon_action.php");
+        include("{$CFG->dirroot}/enrol/wallet/actions/coupon_action.php");
 
         $this->assertInstanceOf(moodle_url::class, $redirect);
         $this->assertEmpty($redirect->param('error'), $redirect->param('error') ?? '');
@@ -771,5 +775,150 @@ final class applycoupon_form_test extends \advanced_testcase {
 
         $ba = new balance();
         $this->assertEquals(20, $ba->get_total_balance());
+    }
+
+    /**
+     * Top up with a fixed coupon from the wallet page: the form sends no enrolment instance.
+     * @covers ::process_coupon_data
+     */
+    public function test_coupon_action_page_topup_fixed(): void {
+        $this->resetAfterTest();
+        config::make()->coupons = implode(',', [fixed::TYPE, category::TYPE]);
+        $user = $this->getDataGenerator()->create_user();
+        $this->setUser($user);
+        generator::create_coupon_record(code: 'TOPUPFIXED', type: 'fixed', value: 40.0, maxusage: 10);
+
+        $redirect = $this->submit_topup_coupon('TOPUPFIXED');
+
+        $this->assertEmpty($redirect->param('error'), $redirect->param('error') ?? '');
+        $this->assertEquals(40, (new balance($user->id))->get_main_balance());
+    }
+
+    /**
+     * Top up with a category coupon from the wallet page: the value goes to the balance of the category.
+     * @covers ::process_coupon_data
+     */
+    public function test_coupon_action_page_topup_category(): void {
+        $this->resetAfterTest();
+        config::make()->coupons = implode(',', [fixed::TYPE, category::TYPE]);
+        config::make()->catbalance = 1;
+        $user = $this->getDataGenerator()->create_user();
+        $this->setUser($user);
+        $cat = $this->getDataGenerator()->create_category();
+        generator::create_coupon_record(code: 'TOPUPCAT', type: 'category', value: 30.0, maxusage: 10, category: $cat->id);
+
+        $redirect = $this->submit_topup_coupon('TOPUPCAT');
+
+        $this->assertEmpty($redirect->param('error'), $redirect->param('error') ?? '');
+        $balance = new balance($user->id, $cat->id);
+        $this->assertEquals(30, $balance->get_cat_balance($cat->id));
+        $this->assertEquals(0, $balance->get_main_balance());
+    }
+
+    /**
+     * A request without the session key of the user, like a link from another site, applies nothing.
+     * @covers ::process_coupon_data
+     */
+    public function test_coupon_action_page_needs_sesskey(): void {
+        $this->resetAfterTest();
+        config::make()->coupons = implode(',', [fixed::TYPE, category::TYPE]);
+        $user = $this->getDataGenerator()->create_user();
+        $this->setUser($user);
+        generator::create_coupon_record(code: 'TOPUPFIXED', type: 'fixed', value: 40.0, maxusage: 10);
+
+        try {
+            $this->submit_topup_coupon('TOPUPFIXED', 'wrongkey');
+            $this->fail('The coupon was applied with a wrong session key.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('invalidsesskey', $e->errorcode);
+        } finally {
+            $_POST = [];
+        }
+
+        $this->assertEquals(0, (new balance($user->id))->get_main_balance());
+    }
+
+    /**
+     * An empty code, or one with nothing that can be in a code, returns to the page of the form with a message.
+     * @covers ::process_coupon_data
+     */
+    public function test_coupon_action_page_empty_code(): void {
+        $this->resetAfterTest();
+        config::make()->coupons = implode(',', [fixed::TYPE, category::TYPE]);
+        $user = $this->getDataGenerator()->create_user();
+        $this->setUser($user);
+
+        foreach (['', '   ', '--', "\u{0634}\u{0644}"] as $code) {
+            $redirect = $this->submit_topup_coupon($code);
+            $this->assertSame('/enrol/wallet/wallet.php', $redirect->out_as_local_url(false));
+            $this->assert_only_notification(get_string('coupon_empty', 'enrol_wallet'));
+        }
+        // It is not a wrong try.
+        $this->assertNull(get_user_preferences('enrol_wallet_couponfails', null, $user->id));
+    }
+
+    /**
+     * A code typed with Arabic or Persian digits is accepted.
+     * @covers ::process_coupon_data
+     */
+    public function test_coupon_action_page_arabic_digits(): void {
+        $this->resetAfterTest();
+        config::make()->coupons = implode(',', [fixed::TYPE, category::TYPE]);
+        $user = $this->getDataGenerator()->create_user();
+        $this->setUser($user);
+        generator::create_coupon_record(code: '1234', type: 'fixed', value: 40.0, maxusage: 10);
+        generator::create_coupon_record(code: 'AB56', type: 'fixed', value: 5.0, maxusage: 10);
+
+        $redirect = $this->submit_topup_coupon("\u{0661}\u{0662}\u{0663}\u{0664}");
+        $this->assertEmpty($redirect->param('error'), $redirect->param('error') ?? '');
+        $redirect = $this->submit_topup_coupon("AB\u{06F5}\u{06F6}");
+        $this->assertEmpty($redirect->param('error'), $redirect->param('error') ?? '');
+
+        $this->assertEquals(45, (new balance($user->id))->get_main_balance());
+    }
+
+    /**
+     * The message of a code that does not exist has the reason.
+     * @covers ::process_coupon_data
+     */
+    public function test_coupon_action_page_wrong_code(): void {
+        $this->resetAfterTest();
+        config::make()->coupons = implode(',', [fixed::TYPE, category::TYPE]);
+        $this->setUser($this->getDataGenerator()->create_user());
+
+        $this->submit_topup_coupon('NOSUCHCODE');
+
+        $reason = get_string('coupon_notexist', 'enrol_wallet');
+        $this->assert_only_notification(get_string('coupon_applyerror', 'enrol_wallet', $reason));
+    }
+
+    /**
+     * Check that one message is waiting for the user, and remove it.
+     * @param string $expected
+     */
+    protected function assert_only_notification(string $expected): void {
+        $messages = array_map(static fn($notification) => $notification->get_message(), \core\notification::fetch());
+        $this->assertSame([$expected], $messages);
+    }
+
+    /**
+     * Submit a coupon through the action page the way the top up form of the wallet page does.
+     * @param string $code
+     * @param string|null $sesskey null for the session key of the current user
+     * @return moodle_url the address the page redirects to
+     */
+    protected function submit_topup_coupon(string $code, ?string $sesskey = null): moodle_url {
+        global $CFG, $PAGE;
+        $_POST = [
+            'coupon'       => $code,
+            'submitcoupon' => 1,
+            'url'          => '/enrol/wallet/wallet.php',
+            'sesskey'      => $sesskey ?? sesskey(),
+        ];
+        $redirect = null;
+        include("{$CFG->dirroot}/enrol/wallet/actions/coupon_action.php");
+        $_POST = [];
+        $this->assertInstanceOf(moodle_url::class, $redirect);
+        return $redirect;
     }
 }

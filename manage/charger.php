@@ -25,6 +25,7 @@
 require_once(__DIR__ . '/../../../config.php');
 
 use enrol_wallet\local\urls\manage;
+use enrol_wallet\output\management_page;
 
 // Any error displaying casing page to not redirect and charging operation may be processed twice.
 set_debugging(DEBUG_NONE, false);
@@ -46,24 +47,16 @@ if (empty($return)) {
     $returnurl = new moodle_url($return);
 }
 
-$PAGE->set_context($context);
-$PAGE->set_url($pageurl);
+$page = management_page::setup(manage::CHARGE, get_string('chargingoptions', 'enrol_wallet'), ['result' => $result]);
 
 // Only to validate the results.
-$mform = new enrol_wallet\form\charger_form();
+$mform = new enrol_wallet\form\charger_form(null, ['title' => false]);
 $confirm = optional_param('confirm', false, PARAM_BOOL);
 $submit = optional_param('submit', false, PARAM_BOOL);
 
 // Don't use get_data() because the submission may be from another page.
 if ($submit) {
-    $data = [
-        'op'       => required_param('op', PARAM_TEXT),
-        'value'    => optional_param('value', '', PARAM_FLOAT),
-        'category' => optional_param('category', 0, PARAM_INT),
-        'userlist' => required_param('userlist', PARAM_INT),
-        'neg'      => optional_param('neg', false, PARAM_BOOL),
-        'submit'   => $submit,
-    ];
+    $data = enrol_wallet\form\charger_form::get_request_data();
     $errors = $mform->validation($data, []);
 
     if (!empty($errors)) {
@@ -82,7 +75,7 @@ if ($submit) {
     }
 
     $confirm = enrol_wallet\output\pages::get_charger_confirm($data, $returnurl, $pageurl);
-    echo $OUTPUT->header();
+    echo $page->header();
 
     echo $confirm;
 
@@ -90,11 +83,15 @@ if ($submit) {
     exit;
 }
 
-echo $OUTPUT->header();
+echo $page->header();
 
 // Display the results.
 if (!empty($result)) {
     echo $OUTPUT->box($result);
+}
+
+if ($userid = optional_param('userid', 0, PARAM_INT)) {
+    $mform->set_data(['userlist' => $userid]);
 }
 
 echo $OUTPUT->box($mform->render());

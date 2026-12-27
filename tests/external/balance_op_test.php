@@ -93,6 +93,32 @@ final class balance_op_test extends externallib_advanced_testcase {
     }
 
     /**
+     * A user cannot get the balance of another user, with or without a category.
+     * @covers ::get_balance
+     */
+    public function test_get_balance_of_others(): void {
+        $this->resetAfterTest(true);
+
+        $user = $this->getDataGenerator()->create_user();
+        $other = $this->getDataGenerator()->create_user();
+        $category = $this->getDataGenerator()->create_category();
+        (new balance_op($user->id))->credit(150);
+        (new balance_op($other->id))->credit(70);
+
+        $this->setUser($other);
+        $this->assertEquals(70, balance_op_ext::get_balance(0)['total']);
+
+        foreach ([0, $category->id] as $catid) {
+            try {
+                balance_op_ext::get_balance($user->id, $catid);
+                $this->fail('The balance of another user must not be returned.');
+            } catch (\required_capability_exception $e) {
+                $this->assertSame('nopermissions', $e->errorcode);
+            }
+        }
+    }
+
+    /**
      * Test get_balance with category.
      * @covers ::get_balance
      */

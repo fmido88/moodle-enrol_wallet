@@ -25,6 +25,7 @@ use core_reportbuilder\local\filters\text;
 use core_reportbuilder\local\helpers\format;
 use core_reportbuilder\local\report\column;
 use core_reportbuilder\local\report\filter;
+use enrol_wallet\local\reports\ledger;
 
 /**
  * Transaction entity.
@@ -82,6 +83,8 @@ class transaction extends base {
 
             $fieldsql = match ($field) {
                 'descripe' => $DB->sql_compare_text($fieldsql),
+                // So that "Other" finds the empty and unknown values.
+                'opby'     => ledger::get_source_sql($fieldsql),
                 default    => $fieldsql
             };
             $filter = (new filter(
@@ -97,6 +100,8 @@ class transaction extends base {
                     'credit' => new lang_string('credit', 'enrol_wallet'),
                     'debit'  => new lang_string('debit', 'enrol_wallet'),
                 ]);
+            } else if ($field === 'opby') {
+                $filter->set_options(ledger::get_sources());
             }
 
             $this->add_filter($filter)->add_condition($filter);
@@ -134,6 +139,12 @@ class transaction extends base {
                 'title'    => ['transaction_type', 'enrol_wallet'],
                 'type'     => column::TYPE_TEXT,
                 'callback' => static fn ($value) => new lang_string($value, 'enrol_wallet'),
+                'filter'   => select::class,
+            ],
+            'opby'        => [
+                'title'    => ['source', 'enrol_wallet'],
+                'type'     => column::TYPE_TEXT,
+                'callback' => static fn (?string $value) => ledger::get_source_name($value),
                 'filter'   => select::class,
             ],
             'balbefore'   => [

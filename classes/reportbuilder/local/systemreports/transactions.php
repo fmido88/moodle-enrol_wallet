@@ -18,7 +18,12 @@ namespace enrol_wallet\reportbuilder\local\systemreports;
 
 use core\lang_string;
 use core_reportbuilder\local\entities\user;
+use core_reportbuilder\local\report\action;
 use core_reportbuilder\system_report;
+use enrol_wallet\local\config;
+use enrol_wallet\local\urls\manage;
+use enrol_wallet\local\wallet\balance;
+use enrol_wallet\local\wallet\balance_op;
 use enrol_wallet\reportbuilder\local\entities\transaction;
 
 /**
@@ -43,14 +48,16 @@ class transactions extends system_report {
 
         $this->add_entity($tentity);
 
-        $this->add_base_fields("{$talias}.id, {$talias}.userid, {$talias}.category");
+        $this->add_base_fields("{$talias}.id, {$talias}.userid, {$talias}.category, {$talias}.opby, {$talias}.amount");
 
         $userentity = new user();
         $useralias = $userentity->get_table_alias('user');
         $userentity->add_join("JOIN {user} {$useralias} ON {$useralias}.id = {$talias}.userid");
         $this->add_entity($userentity);
 
-        $canviewall = has_capability('enrol/wallet:transaction', \core\context\system::instance());
+        // On the page of their own wallet the managers also see only their transactions.
+        $own = (bool)$this->get_parameter('own', false, PARAM_BOOL);
+        $canviewall = !$own && has_capability('enrol/wallet:transaction', \core\context\system::instance());
 
         // User can view only his usage.
         $canviewall || $this->add_base_condition_simple("{$talias}.userid", $USER->id);
@@ -71,13 +78,28 @@ class transactions extends system_report {
         $this->add_column_from_entity($tentity->get_entity_name() . ':id');
         !$canviewall || $this->add_column_from_entity($userentity->get_entity_name() . ':fullnamewithlink');
         $this->add_column_from_entity($categoryentity->get_entity_name() . ':namewithlink');
-        $this->add_columns_from_entity($tentity->get_entity_name(), [], ['id']);
+        // Where the money came from or went to is for the managers only.
+        $managersonly = $canviewall ? [] : ['opby'];
+        $this->add_columns_from_entity($tentity->get_entity_name(), [], ['id', ...$managersonly]);
 
         !$canviewall || $this->add_filter_from_entity($userentity->get_entity_name() . ':userselect');
         $this->add_filter_from_entity($categoryentity->get_entity_name() . ':name');
-        $this->add_filters_from_entity($tentity->get_entity_name());
+        $this->add_filters_from_entity($tentity->get_entity_name(), [], $managersonly);
 
         $this->add_condition_from_entity($userentity->get_entity_name() . ':userselect');
+
+        $cancorrect = $canviewall && has_capability('enrol/wallet:creditdebit', \core\context\system::instance());
+
+        if ($cancorrect && (int)config::make()->walletsource === balance::MOODLE) {
+            $this->add_action((new action(
+                manage::CORRECT->url(['id' => ':id']),
+                new \pix_icon('e/undo', ''),
+                ['data-walletform' => 'correct', 'data-id' => ':id'],
+                false,
+                new lang_string('undo', 'enrol_wallet')
+            ))->add_callback(static fn (\stdClass $row): bool
+                => $row->opby === balance_op::USER && (float)$row->amount > 0));
+        }
 
         $this->set_downloadable(true);
         $this->set_initial_sort_column($tentity->get_entity_name() . ':id', SORT_DESC);

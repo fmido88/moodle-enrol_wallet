@@ -323,6 +323,32 @@ abstract class entity extends stdClass {
     }
 
     /**
+     * Use up the coupon that lowered the price to be paid, if any. Must be called in the database transaction of the
+     * purchase: a coupon with a limited number of uses can be taken by another user after the price was calculated, and
+     * the error thrown here then cancels the purchase.
+     * @throws \moodle_exception if the coupon cannot be used any more.
+     * @return void
+     */
+    public function use_discount_coupon(): void {
+        if (empty($this->discounts['coupon'])) {
+            return;
+        }
+
+        $code = coupons::check_discount_coupon();
+        $coupon = $code ? new coupons($code, $this->userid) : null;
+        $coupon?->validate_coupon(static::get_coupon_area(), $this->id);
+
+        if (!$coupon?->is_valid()) {
+            coupons::unset_session_coupon();
+            $this->mark_as_dirty();
+
+            throw new \moodle_exception('coupon_used_up', 'enrol_wallet');
+        }
+
+        $coupon->mark_coupon_used();
+    }
+
+    /**
      * Must be called after successful purchase with discount.
      * @param  float $originalcost
      * @return void

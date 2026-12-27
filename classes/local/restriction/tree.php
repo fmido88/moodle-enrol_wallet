@@ -124,17 +124,28 @@ class tree extends \core_availability\tree {
         $enabled = config::make()->availability_plugins;
         $enabled = explode(',', $enabled);
         $additional = '';
+        $checked = 0;
 
         foreach ($this->children as $index => $child) {
-            if (!\in_array($decoded->c[$index]->type, $enabled)) {
+            if (!\in_array($decoded->c[$index]->type ?? '', $enabled)) {
                 continue;
             }
 
             if ($child instanceof \availability_completion\condition) {
-                $cm = $DB->get_record('course_modules', ['id' => $decoded->c[$index]->cm]);
+                $cm = $DB->get_record('course_modules', ['id' => $decoded->c[$index]->cm ?? 0]);
+
+                if (!$cm || !$DB->record_exists('course', ['id' => $cm->course])) {
+                    // The activity was deleted: the condition no longer applies.
+                    continue;
+                }
                 $info = new info($this->instance, get_course($cm->course));
             } else if ($child instanceof \availability_grade\condition) {
-                $gradeitem = $DB->get_record('grade_items', ['id' => $decoded->c[$index]->id]);
+                $gradeitem = $DB->get_record('grade_items', ['id' => $decoded->c[$index]->id ?? 0]);
+
+                if (!$gradeitem || !$DB->record_exists('course', ['id' => $gradeitem->courseid])) {
+                    // The grade item was deleted: the condition no longer applies.
+                    continue;
+                }
                 $gradecourse = get_course($gradeitem->courseid);
                 $info = new info($this->instance, $gradecourse);
                 $additional = ($gradeitem->itemname ?? 'Course total') . ': ' . $gradecourse->fullname;
@@ -143,6 +154,7 @@ class tree extends \core_availability\tree {
             }
 
             // Check available and get info.
+            $checked++;
             $childresult = $child->check_available(
                 $innernot,
                 $info,
@@ -169,7 +181,8 @@ class tree extends \core_availability\tree {
             }
         }
 
-        if ($allow) {
+        // Nothing left to check (all conditions skipped): no restriction.
+        if ($allow || !$checked) {
             return new result(true);
         }
 

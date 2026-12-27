@@ -24,15 +24,13 @@
 import Ajax from 'core/ajax';
 import {init as expenders} from 'enrol_wallet/expenders';
 
-let holder;
-let button;
-let form;
-let userInput;
-
 /**
  * Get the balance data through ajax call.
+ *
+ * @param {HTMLElement} holder where the balance is displayed.
+ * @param {HTMLElement} userInput
  */
-function getData() {
+function getData(holder, userInput) {
     let userid = parseInt(userInput.value);
 
     if (userid && !isNaN(userid)) {
@@ -46,22 +44,31 @@ function getData() {
 
         request[0].done((data) => {
             holder.innerHTML = data.details;
-            let uniqIdHolder = holder.querySelector('[data-identifier=uniqid');
-            let uniqId = uniqIdHolder.getAttribute('data-uniqid');
+            // Make the link of more details work.
+            const uniqIdHolder = holder.querySelector('[data-uniqid]');
 
-            expenders(uniqId);
+            if (uniqIdHolder) {
+                expenders(uniqIdHolder.dataset.uniqid);
+            }
         });
     }
 }
 
 export const init = (formid) => {
-    form = document.getElementById(formid);
-    holder = form.querySelector("[data-purpose=balance-holder]");
-    button = form.querySelector("[name=displaybalance]");
-    userInput = form.querySelector("[name=userlist]");
+    // Not shared: the page and a popup could both have the form.
+    const form = document.getElementById(formid);
+
+    if (!form) {
+        // The confirmation page builds the form without displaying it.
+        return;
+    }
+
+    const holder = form.querySelector("[data-purpose=balance-holder]");
+    const button = form.querySelector("[name=displaybalance]");
+    const userInput = form.querySelector("[name=userlist]");
 
     button.onclick = () => {
-        getData();
+        getData(holder, userInput);
     };
     userInput.onchange = () => {
         holder.innerHTML = '';

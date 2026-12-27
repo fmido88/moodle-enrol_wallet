@@ -64,6 +64,12 @@ class form {
             'courseid'   => $courseid,
             'enrolid'    => 0,
             'perpage'    => $CFG->maxusersperpage,
+            // The name of a user who is already selected, not only the id.
+            'valuehtmlcallback' => function ($userid) {
+                $user = \core_user::get_user((int)$userid);
+
+                return $user ? s(fullname($user)) : false;
+            },
         ];
 
         if (!empty($elementid)) {

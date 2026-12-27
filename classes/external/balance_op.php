@@ -127,6 +127,10 @@ class balance_op extends external_api {
         }
         self::validate_context($context);
 
+        if ($userid != $USER->id) {
+            require_capability('enrol/wallet:viewotherbalance', \core\context\system::instance());
+        }
+
         $balance = new balance($userid, $catid);
 
         return [

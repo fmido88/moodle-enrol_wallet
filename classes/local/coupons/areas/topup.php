@@ -66,7 +66,7 @@ class topup extends base {
             return new balance_op($userid, $type->category);
         }
 
-        return new balance_op($userid);
+        return new balance_op($userid, balance_op::MAIN_ONLY);
     }
 
     #[\Override()]

@@ -95,6 +95,21 @@ final class charger_form_test extends \advanced_testcase {
     }
 
     /**
+     * The reason is required, also when it is only spaces.
+     * @covers ::validation
+     */
+    public function test_validation_missing_reason(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $user = $this->getDataGenerator()->create_user();
+
+        foreach (['credit', 'reset'] as $op) {
+            $data = ['op' => $op, 'value' => 100, 'userlist' => $user->id, 'reason' => ' ', 'category' => 0, 'submit' => 1];
+            $this->assertSame(['reason'], array_keys((new charger_form())->validation($data, [])));
+        }
+    }
+
+    /**
      * Test form validation with valid debit data.
      * @covers ::validation
      */

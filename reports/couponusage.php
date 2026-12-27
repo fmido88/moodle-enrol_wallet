@@ -24,6 +24,7 @@
 
 use core_reportbuilder\system_report_factory;
 use enrol_wallet\local\urls\reports;
+use enrol_wallet\output\management_page;
 use enrol_wallet\reportbuilder\local\systemreports\coupon_usage;
 
 require_once('../../../config.php');
@@ -33,15 +34,11 @@ require_login();
 
 $systemcontext = context_system::instance();
 // Setup the page.
-$PAGE->set_pagelayout('admin');
-$PAGE->set_context($systemcontext);
-reports::COUPONS_USAGE->set_page_url_to_me();
-$PAGE->set_title(get_string('coupons', 'enrol_wallet'));
-$PAGE->set_heading(get_string('coupon_usage', 'enrol_wallet'));
+$page = management_page::setup(reports::COUPONS_USAGE, get_string('coupon_usage', 'enrol_wallet'));
 
 $report = system_report_factory::create(coupon_usage::class, $systemcontext);
 
-echo $OUTPUT->header();
+echo $page->header();
 
 echo $report->output();
 

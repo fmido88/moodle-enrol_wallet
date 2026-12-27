@@ -26,6 +26,7 @@
 namespace enrol_wallet\local\wallet;
 
 use enrol_wallet\local\config;
+use enrol_wallet\local\reports\ledger;
 use enrol_wallet\local\utils\timedate;
 
 /**
@@ -1195,6 +1196,8 @@ final class balance_op_test extends \advanced_testcase {
      * @return void
      */
     public function test_reset_balance(): void {
+        global $DB;
+
         $this->resetAfterTest();
         $user = $this->getDataGenerator()->create_user();
         $parentcat = $this->getDataGenerator()->create_category();
@@ -1216,6 +1219,13 @@ final class balance_op_test extends \advanced_testcase {
         $this->assertEquals(-300, $op->get_total_balance());
         $op->reset_balance();
         $this->assertEquals(0, $op->get_total_balance());
+
+        // The debt is cleared by a credit, so the transactions still give the balance.
+        $records = $DB->get_records('enrol_wallet_transactions', ['userid' => $user->id], 'id DESC', '*', 0, 1);
+        $last = reset($records);
+        $this->assertSame('credit', $last->type);
+        $this->assertEquals(300, $last->amount);
+        $this->assertSame(0, ledger::count_mismatches());
 
         $op = new balance_op($user->id);
         $op->credit(400);
@@ -1258,5 +1268,98 @@ final class balance_op_test extends \advanced_testcase {
         $this->assertEquals(1200, $op->get_total_balance());
         $op->reset_balance();
         $this->assertEquals(800, $op->get_total_balance());
+        $this->assertSame(0, ledger::count_mismatches());
+    }
+
+    /**
+     * A debit for the access of an activity or a section says which one, without warnings.
+     *
+     * @covers ::debit
+     * @return void
+     */
+    public function test_debit_description_of_activity_and_section_access(): void {
+        global $DB;
+
+        if (!\core_component::get_component_directory('availability_wallet')) {
+            $this->markTestSkipped('The description strings belong to availability_wallet, which is not installed.');
+        }
+        $this->resetAfterTest();
+
+        $generator = $this->getDataGenerator();
+        $user = $generator->create_user();
+        $course = $generator->create_course(['fullname' => 'Physics', 'numsections' => 2]);
+        $page = $generator->create_module('page', ['course' => $course->id, 'name' => 'Paid lesson']);
+        $params = ['course' => $course->id, 'section' => 1];
+        $DB->set_field('course_sections', 'name', 'Paid chapter', $params);
+        $sectionid = $DB->get_field('course_sections', 'id', $params, MUST_EXIST);
+        rebuild_course_cache($course->id, true);
+
+        $this->setUser($user);
+        $op = new balance_op($user->id);
+        $op->credit(100);
+
+        $cases = [
+            [balance_op::D_CM_ACCESS, (int)$page->cmid, 'Paid lesson'],
+            [balance_op::D_SECTION_ACCESS, (int)$sectionid, 'Paid chapter'],
+        ];
+
+        foreach ($cases as [$for, $thingid, $name]) {
+            $op = new balance_op($user->id);
+            $this->assertTrue($op->debit(10, $for, $thingid));
+
+            $description = $DB->get_field('enrol_wallet_transactions', 'descripe', ['id' => $op->get_transaction_id()]);
+            $this->assertStringContainsString('Physics', $description);
+            $this->assertStringContainsString($name, $description);
+            $this->assertDebuggingNotCalled();
+        }
+    }
+
+    /**
+     * The sign up fee has its own description, also when a reason is given.
+     *
+     * @covers ::debit
+     */
+    public function test_debit_description_of_signup_fee(): void {
+        global $DB;
+
+        if (!\core_component::get_component_directory('auth_wallet')) {
+            $this->markTestSkipped('The description strings belong to auth_wallet, which is not installed.');
+        }
+        $this->resetAfterTest();
+
+        $user = $this->getDataGenerator()->create_user();
+        (new balance_op($user->id))->credit(100);
+        $op = new balance_op($user->id);
+        $this->assertTrue($op->debit(10, balance_op::D_AUTH_FEE, 0, 'Winter term'));
+
+        $description = $DB->get_field('enrol_wallet_transactions', 'descripe', ['id' => $op->get_transaction_id()]);
+        $this->assertStringContainsString(get_string('debitfee_desc', 'auth_wallet'), $description);
+        $this->assertStringContainsString('Winter term', $description);
+    }
+
+    /**
+     * Reading a balance has no lock, so it must not write: it would put old numbers over an operation of another request.
+     * @covers \enrol_wallet\local\wallet\balance::__construct
+     */
+    public function test_reading_does_not_write(): void {
+        global $DB;
+        $this->resetAfterTest();
+        config::make()->catbalance = 1;
+        $user = $this->getDataGenerator()->create_user();
+        $category = $this->getDataGenerator()->create_category();
+        (new balance_op($user->id))->credit(100);
+        (new balance_op($user->id, $category->id))->credit(30);
+
+        $writes = $DB->perf_get_writes();
+        $balance = new balance($user->id, $category->id);
+        $this->assertEquals(130, $balance->get_valid_balance());
+        $this->assertEquals(100, (new balance_op($user->id, balance::MAIN_ONLY))->get_valid_balance());
+        $this->assertEquals($writes, $DB->perf_get_writes());
+
+        // The object that was read before still starts from the numbers of the database.
+        $old = new balance_op($user->id, balance::MAIN_ONLY);
+        (new balance_op($user->id, balance::MAIN_ONLY))->credit(5);
+        $old->credit(5);
+        $this->assertEquals(110, (new balance($user->id, balance::MAIN_ONLY))->get_valid_balance());
     }
 }

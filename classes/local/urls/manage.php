@@ -27,12 +27,20 @@ namespace enrol_wallet\local\urls;
 enum manage: string {
     use base;
 
+    // Credit or debit many users at once.
+    case BULK_BALANCE = 'manage/bulkbalance.php';
     // Bulk wallet enrolments edit page.
     case BULKENROLMENTS = 'manage/bulkedit.php';
     // Bulk wallet instances edit page.
     case BULKINSTANCES = 'manage/bulkinstances.php';
     // Charge another user form and action.
     case CHARGE = 'manage/charger.php';
+    // Undo a manual credit or debit, or clear the debt of a user.
+    case CORRECT = 'manage/correct.php';
+    // Dashboard with the figures and the links of all management pages.
+    case DASHBOARD = 'manage/dashboard.php';
+    // Move money between the balances of a user.
+    case MOVE_BALANCE = 'manage/movebalance.php';
     // Manage conditional discount page.
     case CONDITIONAL_DISCOUNT = 'manage/conditionaldiscount.php';
 

@@ -235,7 +235,8 @@ class other_category_courses_offer extends offer_item {
             'userid'     => $userid,
         ];
 
-        $sql = "SELECT ue.id
+        // Courses, not enrolments: a user can be enrolled in one course by more than one method.
+        $sql = "SELECT DISTINCT e.courseid
                 FROM {user_enrolments} ue
                 JOIN {enrol} e ON ue.enrolid = e.id
                 JOIN {course} c ON c.id = e.courseid

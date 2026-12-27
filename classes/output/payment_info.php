@@ -161,7 +161,8 @@ class payment_info implements renderable, templatable {
 
         $cost = $this->get_cost();
 
-        if ($cost < 0.01) { // No cost.
+        // No cost.
+        if ($cost < 0.01) {
             return ['nocost' => '<p>' . get_string('nocost', 'enrol_wallet') . '</p>'];
         }
 

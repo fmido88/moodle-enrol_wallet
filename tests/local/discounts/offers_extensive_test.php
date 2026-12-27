@@ -290,7 +290,7 @@ final class offers_extensive_test extends \advanced_testcase {
             [
                 profile_field_offer::mock_offer(null, 15, null, 'firstname', profile_field_offer::PFOP_STARTS_WITH, 'Test'),
                 profile_field_offer::mock_offer(null, 10, null, 'institution', profile_field_offer::PFOP_IS_EQUAL_TO, 'TestUni'),
-                profile_field_offer::mock_offer(null, 10, null, 'username', profile_field_offer::PFOP_ENDS_WITH, 'cool'),
+                profile_field_offer::mock_offer(null, 10, null, 'lastname', profile_field_offer::PFOP_ENDS_WITH, 'Last'),
                 profile_field_offer::mock_offer(null, 10, null, 'address', profile_field_offer::PFOP_IS_EMPTY),
                 profile_field_offer::mock_offer(null, 10, null, 'email', profile_field_offer::PFOP_IS_NOT_EMPTY),
                 profile_field_offer::mock_offer(null, 10, 'testfield1', null, profile_field_offer::PFOP_IS_NOT_EMPTY),
@@ -300,7 +300,7 @@ final class offers_extensive_test extends \advanced_testcase {
             ],
             [
                 profile_field_offer::mock_offer(null, 20, null, 'firstname', profile_field_offer::PFOP_IS_EQUAL_TO, 'NoMatch'),
-                profile_field_offer::mock_offer(null, 10, null, 'username', profile_field_offer::PFOP_STARTS_WITH, 'cool'),
+                profile_field_offer::mock_offer(null, 10, null, 'lastname', profile_field_offer::PFOP_STARTS_WITH, 'cool'),
                 profile_field_offer::mock_offer(null, 10, null, 'address', profile_field_offer::PFOP_IS_NOT_EMPTY),
                 profile_field_offer::mock_offer(null, 10, null, 'email', profile_field_offer::PFOP_ENDS_WITH, 'mydomain.com'),
                 profile_field_offer::mock_offer(null, 10, 'testfield1', null, profile_field_offer::PFOP_IS_EMPTY),
@@ -703,9 +703,9 @@ final class offers_extensive_test extends \advanced_testcase {
         $profilevalid = profile_field_offer::mock_offer(
             null,
             15,
-            sf: 'username',
+            sf: 'lastname',
             op: profile_field_offer::PFOP_STARTS_WITH,
-            value: 'test'
+            value: 'Test'
         );
         $profileinvalid = profile_field_offer::mock_offer(
             null,

@@ -24,6 +24,7 @@
 
 use enrol_wallet\form\conditional_discount;
 use enrol_wallet\local\urls\manage;
+use enrol_wallet\output\management_page;
 use enrol_wallet\local\utils\timedate;
 
 require_once('../../../config.php');
@@ -40,11 +41,7 @@ require_capability('enrol/wallet:manage', $frontpagecontext);
 $url = manage::CONDITIONAL_DISCOUNT->url();
 
 // Setup the page.
-$PAGE->set_pagelayout('admin');
-$PAGE->set_context($systemcontext);
-$PAGE->set_url($url);
-$PAGE->set_title(get_string('conditionaldiscount', 'enrol_wallet'));
-$PAGE->set_heading(get_string('conditionaldiscount', 'enrol_wallet'));
+$page = management_page::setup(manage::CONDITIONAL_DISCOUNT, get_string('conditionaldiscount', 'enrol_wallet'));
 
 $id = optional_param('id', 0, PARAM_INT);
 $delete = optional_param('delete', false, PARAM_BOOL);
@@ -96,7 +93,7 @@ if (!empty($done)) {
     redirect($url);
 }
 
-echo $OUTPUT->header();
+echo $page->header();
 
 $mform->display();
 

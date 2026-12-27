@@ -14,6 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
+use core\lock\lock_config;
 use enrol_wallet\deleteselectedusers_operation;
 use enrol_wallet\editselectedusers_operation;
 use enrol_wallet\event\enrolpage_viewed;
@@ -33,6 +34,7 @@ use enrol_wallet\local\restriction\frontend;
 use enrol_wallet\local\restriction\info;
 use enrol_wallet\local\urls\actions;
 use enrol_wallet\local\urls\pages;
+use enrol_wallet\local\utils\mobile;
 use enrol_wallet\local\utils\options;
 use enrol_wallet\local\utils\payment;
 use enrol_wallet\local\utils\timedate;
@@ -323,7 +325,8 @@ class enrol_wallet_plugin extends enrol_plugin {
         if (!empty($coupons)) {
             foreach ($coupons as $coupon) {
                 $coupon = type_base::make($coupon);
-                $credit -= $coupon->get_discounted_value($credit);
+                // What the user paid from the refundable cost, after the value of the coupon.
+                $credit = $coupon->get_discounted_value($credit);
             }
         }
 
@@ -344,7 +347,17 @@ class enrol_wallet_plugin extends enrol_plugin {
         ];
         $desc = get_string('refunduponunenrol_desc', 'enrol_wallet', $a);
         $op = new balance_op($userid);
-        $op->credit($credit, balance_op::C_UNENROL, $instance->id, $desc, false, false);
+
+        // Given back as it was paid (refundable, non refundable, gift); a payment without that record, as a gift.
+        $debitid = (int)$DB->get_field_sql(
+            "SELECT MAX(id) FROM {enrol_wallet_transactions}
+                                             WHERE userid = :userid AND type = 'debit' AND opby = :opby AND thingid = :instanceid",
+            ['userid' => $userid, 'opby' => balance_op::D_ENROL_INSTANCE, 'instanceid' => $instance->id]
+        );
+        $restored = $debitid ? $op->restore($credit, balance_op::C_UNENROL, $instance->id, $debitid, $desc) : null;
+        if ($restored === null) {
+            $op->credit($credit, balance_op::C_UNENROL, $instance->id, $desc, false, false);
+        }
 
         return parent::unenrol_user($instance, $userid);
     }
@@ -408,18 +421,64 @@ class enrol_wallet_plugin extends enrol_plugin {
     /**
      * Self enrol user to course.
      *
+     * Requests of the same user for the same instance run one after the other, and one that finds the user already enrolled
+     * does nothing: a double tap, or a request repeated on a slow network, is charged once.
+     *
      * @param  stdClass      $instance enrolment instance
      * @param  stdClass|null $user     User to enrol and deduct fees from
      * @param  bool          $charge   Charge the user to enrol (only false in case of enrol coupons)
      * @return bool|array    true if enrolled else error code and message
      */
     public function enrol_self(stdClass $instance, $user = null, $charge = true) {
-        global $CFG, $DB, $USER;
-        require_once("$CFG->dirroot/enrol/wallet/locallib.php");
+        global $USER;
 
         if (empty($user)) {
             $user = $USER;
         }
+
+        $lock = lock_config::get_lock_factory('enrol_wallet')->get_lock("enrol_{$instance->id}_{$user->id}", 30);
+
+        if (!$lock) {
+            throw new moodle_exception('locktimeout');
+        }
+
+        try {
+            if ($this->has_running_enrolment((int)$instance->id, (int)$user->id)) {
+                return false;
+            }
+
+            return $this->charge_and_enrol($instance, $user, $charge);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * Does the user have an active enrolment in this instance that has not ended? There is nothing to buy then.
+     *
+     * @param  int  $instanceid
+     * @param  int  $userid
+     * @return bool
+     */
+    public function has_running_enrolment(int $instanceid, int $userid): bool {
+        global $DB;
+
+        $ue = $DB->get_record('user_enrolments', ['enrolid' => $instanceid, 'userid' => $userid], 'id, status, timeend');
+
+        return $ue && $ue->status == ENROL_USER_ACTIVE && (empty($ue->timeend) || $ue->timeend > timedate::time());
+    }
+
+    /**
+     * Charge the user and enrol them. Must be called from enrol_self() only, which holds the lock.
+     *
+     * @param  stdClass   $instance enrolment instance
+     * @param  stdClass   $user     User to enrol and deduct fees from
+     * @param  bool       $charge   Charge the user to enrol
+     * @return bool|array true if enrolled else error code and message
+     */
+    private function charge_and_enrol(stdClass $instance, stdClass $user, bool $charge) {
+        global $CFG, $DB;
+        require_once("$CFG->dirroot/enrol/wallet/locallib.php");
 
         // Get the name of the course.
         $instance = $this->get_helper($instance, $user->id);
@@ -433,24 +492,27 @@ class enrol_wallet_plugin extends enrol_plugin {
 
         $charge = $charge && ($costafter >= 0.01);
 
-        if ($charge) {
-            $canborrow = enrol_wallet_is_borrow_eligible($user->id);
-            $balancebefore = $op->get_valid_balance();
-
-            // Deduct fees from user's account.
-            if (!$op->debit($costafter, balance_op::D_ENROL_INSTANCE, $instance->id, '', $canborrow)) {
-                $e = new moodle_exception('cannotdeductbalance', 'enrol_wallet');
-                $op->fallback($e);
-
-                return false;
-            }
-        }
+        // A balance kept in WordPress is out of the database transaction below: what was taken there is given back.
+        $source = config::make()->walletsource;
+        $wordpress = $charge && !\in_array($source, [null, false], true) && (int)$source === balance::WP;
+        $balancebefore = $wordpress ? $op->get_main_balance() : 0;
 
         $timestart = timedate::time();
         $timeend = ($instance->enrolperiod) ? $timestart + $instance->enrolperiod : 0;
 
-        // Some times the user get deducted but not enrolled, so we try the while loop to make sure that the user enrolled.
+        // The charge and the enrolment are done together or not at all. A failure in any of them, or in the code observing
+        // them (an \Error too), cancels both: the student is never charged without being enrolled, nor enrolled for free.
+        $transaction = $DB->start_delegated_transaction();
         try {
+            if ($charge) {
+                $canborrow = enrol_wallet_is_borrow_eligible($user->id);
+
+                // Deduct fees from user's account.
+                if (!$op->debit($costafter, balance_op::D_ENROL_INSTANCE, $instance->id, '', $canborrow)) {
+                    $op->fallback(new moodle_exception('cannotdeductbalance', 'enrol_wallet'));
+                }
+            }
+
             $conditions = [
                 'userid'    => $user->id,
                 'enrolid'   => $instance->id,
@@ -459,13 +521,29 @@ class enrol_wallet_plugin extends enrol_plugin {
                 'status'    => ENROL_USER_ACTIVE,
             ];
 
+            // Some times the user is not enrolled at the first attempt: a few more attempts, never an endless loop.
+            $attempts = 0;
             do {
+                if (++$attempts > 3) {
+                    throw new moodle_exception('enrolfailed', 'enrol_wallet');
+                }
                 $this->enrol_user($instance, $user->id, $instance->roleid, $timestart, $timeend, null, true);
             } while (!$DB->record_exists('user_enrolments', $conditions));
+
+            // The last use of a coupon may be taken by another student now: then nothing is charged at the lower price.
+            $instance->use_discount_coupon();
+
+            $transaction->allow_commit();
         } catch (\Throwable $e) {
-            // Rollback the transaction in case of error.
-            if ($charge) {
-                $op->credit($costafter, balance_op::C_ROLLBACK, $instance->id, 'Refund due to error', false, false);
+            try {
+                $transaction->rollback($e);
+            } catch (\Throwable $rethrown) {
+                // The rollback throws the error again: it is thrown below, after the refund.
+                unset($rethrown);
+            }
+
+            if ($wordpress) {
+                $this->refund_wordpress_debit($user->id, $balancebefore, $costafter, $instance->id);
             }
 
             throw $e;
@@ -473,7 +551,7 @@ class enrol_wallet_plugin extends enrol_plugin {
 
         \core\notification::success(get_string('youenrolledincourse', 'enrol'));
 
-        // Mark coupon as used (this is for percentage discount coupons only).
+        // Tell the discounts that the purchase is done. The coupon is already used.
         $instance->post_purchase($costafter);
 
         $instance->reset_static_cache();
@@ -495,6 +573,24 @@ class enrol_wallet_plugin extends enrol_plugin {
         }
 
         return true;
+    }
+
+    /**
+     * Give back a debit of a failed enrolment from a balance kept in WordPress.
+     *
+     * Only what was really taken, read from the balance itself: the debit may have failed before, or after, reaching it.
+     *
+     * @param int   $userid
+     * @param float $balancebefore the balance before the enrolment
+     * @param float $cost          the cost of the enrolment, the most that can be given back
+     * @param int   $instanceid
+     */
+    private function refund_wordpress_debit(int $userid, float $balancebefore, float $cost, int $instanceid): void {
+        $op = new balance_op($userid);
+        $taken = round(min($cost, $balancebefore - $op->get_main_balance()), 2);
+        if ($taken >= 0.01) {
+            $op->credit($taken, balance_op::C_ROLLBACK, $instanceid, 'Refund due to error', false, false);
+        }
     }
 
     /**
@@ -1211,6 +1307,12 @@ class enrol_wallet_plugin extends enrol_plugin {
         $instanceinfo->type = $this->get_name();
         $instanceinfo->name = $this->get_instance_name($instance);
         $instanceinfo->status = $this->can_self_enrol($instance);
+
+        // The Moodle app hides a method without a true status. When only the balance is missing, the app must offer the
+        // enrolment to show the price and what is missing. The balance is checked again before the user pays.
+        if (mobile::can_spend() && mobile::is_low_balance($instanceinfo->status)) {
+            $instanceinfo->status = true;
+        }
         $instanceinfo->cost = $this->get_cost_after_discount($USER->id, $instance);
 
         return $instanceinfo;
@@ -1778,7 +1880,8 @@ class enrol_wallet_plugin extends enrol_plugin {
             get_string('accessrestrictions', 'availability')
         );
 
-        if ($CFG->version >= 2023100900) { // Version 403.
+        // Version 403.
+        if ($CFG->version >= 2023100900) {
             $json->updateAttributes(['class' => 'd-none']);
             // Availability loading indicator.
             $loadingcontainer = $OUTPUT->container(

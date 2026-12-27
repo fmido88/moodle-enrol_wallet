@@ -26,6 +26,7 @@ use enrol_wallet\local\discounts\discount_rules as discounts;
 use enrol_wallet\local\entities\cm;
 use enrol_wallet\local\entities\instance;
 use enrol_wallet\local\entities\section;
+use enrol_wallet\local\utils\mobile;
 use enrol_wallet\local\utils\timedate;
 use enrol_wallet\notifications;
 use enrol_wallet\payment\item;
@@ -51,6 +52,11 @@ class balance_op extends balance {
      * Credit operation.
      */
     private const CREDIT = 'credit';
+
+    /**
+     * The table of the money types taken by the debits and given back by the refunds.
+     */
+    public const PARTS_TABLE = 'enrol_wallet_tx_parts';
 
     /**
      * The operation done manually by user.
@@ -149,6 +155,28 @@ class balance_op extends balance {
     public const C_TRANSFER = 'transfer';
 
     /**
+     * Both transactions of money moved inside the wallet of a user: the total does not change.
+     * @var string
+     */
+    public const MOVE = 'move';
+
+    /**
+     * A manual credit or debit that was undone, the thing id is the transaction that was undone.
+     * @var string
+     */
+    public const UNDO = 'undo';
+
+    /**
+     * Money types of a move: keep them, or change the money to be non refundable or refundable.
+     * @var string
+     */
+    public const MOVE_KEEP = 'keep';
+    /** @var string */
+    public const MOVE_TO_NONREFUNDABLE = 'nonrefundable';
+    /** @var string */
+    public const MOVE_TO_REFUNDABLE = 'refundable';
+
+    /**
      * The amount per transaction.
      * @var float
      */
@@ -173,10 +201,34 @@ class balance_op extends balance {
     private $transactionid;
 
     /**
+     * Did the last transfer to another user succeed.
+     * @var bool
+     */
+    private bool $transferred = false;
+
+    /**
+     * The description of the debit of a transfer.
+     * @var string
+     */
+    private string $transferdesc = '';
+
+    /**
+     * How many locked operations of this object are running (a credit can run a discount credit inside).
+     * @var int
+     */
+    private int $lockdepth = 0;
+
+    /**
      * How much of the free balance has been deducted.
      * @var float
      */
     protected $freecut;
+
+    /**
+     * Every amount is rounded once, to this number of decimals, when it is written (some currencies have 3).
+     * @var int
+     */
+    public const DECIMALS = 3;
 
     /**
      * Save points to fallback to.
@@ -293,8 +345,19 @@ class balance_op extends balance {
      * @return void
      */
     public function reset_balance(string $reason = ''): void {
+        $this->run_locked(fn() => $this->do_reset_balance($reason));
+    }
+
+    /**
+     * The reset operation, to be run inside {@see ::run_locked}.
+     *
+     * @param  string $reason
+     * @return void
+     */
+    private function do_reset_balance(string $reason): void {
         global $DB, $USER;
         $oldbalance = $this->get_valid_balance();
+        $oldtotal = $this->get_total_balance();
 
         $this->details->refundable = 0;
         $this->details->nonrefundable = 0;
@@ -307,17 +370,21 @@ class balance_op extends balance {
 
         $this->update();
 
+        // What was really removed. The reset of a debt is a credit, and the amount of a transaction is never negative.
+        $removed = $oldtotal - $this->get_total_balance();
+        $this->amount = abs($removed);
+
         $desc = get_string('balance_reset_desc', 'enrol_wallet', fullname($USER));
 
         if (!empty($reason)) {
             $desc .= ": $reason";
         }
 
-        $operation = $oldbalance > 0 ? self::DEBIT : self::CREDIT;
+        $operation = $removed > 0 ? self::DEBIT : self::CREDIT;
         $recorddata = [
             'userid'      => $this->userid,
             'type'        => $operation,
-            'amount'      => $oldbalance,
+            'amount'      => $this->amount,
             'balbefore'   => $oldbalance,
             'balance'     => 0,
             'norefund'    => 0,
@@ -355,9 +422,24 @@ class balance_op extends balance {
      * @return bool              true on success and false in failure.
      */
     public function debit(float $amount, string $for = self::USER, int $thingid = 0, string $desc = '', bool $neg = false): bool {
+        return $this->run_locked(fn() => $this->do_debit($amount, $for, $thingid, $desc, $neg));
+    }
+
+    /**
+     * The debit operation, to be run inside {@see ::run_locked}.
+     *
+     * @param  float  $amount
+     * @param  string $for
+     * @param  int    $thingid
+     * @param  string $desc
+     * @param  bool   $neg
+     * @return bool
+     */
+    private function do_debit(float $amount, string $for, int $thingid, string $desc, bool $neg): bool {
         global $DB, $USER;
 
         negative_amount::check($amount);
+        $amount = round($amount, self::DECIMALS);
         $cloned = $this->create_save_point();
 
         if ($for == self::USER) {
@@ -407,6 +489,9 @@ class balance_op extends balance {
                 throw new negative_balance($before, $amount);
             }
 
+            // The balances before the cut: the money types taken are kept with the transaction, for the refunds.
+            $snapshot = $this->snapshot();
+
             $remain = $amount;
 
             if (!$this->catenabled) {
@@ -440,7 +525,7 @@ class balance_op extends balance {
         }
 
         // No debit occurs.
-        if ($testfallback || (round($newbalance, 2) !== round($before - $amount, 2))) {
+        if ($testfallback || (round($newbalance, self::DECIMALS) !== round($before - $amount, self::DECIMALS))) {
             $exception = new debit_exception($amount, $before, $newbalance);
             $this->fallback($exception, $cloned);
         }
@@ -462,6 +547,10 @@ class balance_op extends balance {
         ];
 
         $this->transactionid = $DB->insert_record('enrol_wallet_transactions', $recorddata);
+
+        if (isset($snapshot)) {
+            $this->save_debit_parts($snapshot);
+        }
 
         notifications::transaction_notify($recorddata);
 
@@ -485,6 +574,10 @@ class balance_op extends balance {
 
         switch ($for) {
             case self::USER:
+                if ($this->transferdesc !== '') {
+                    $description = $this->transferdesc;
+                    break;
+                }
                 $chargerid = !empty($thingid) ? $thingid : $USER->id;
                 $charger = \core_user::get_user($chargerid, '*', MUST_EXIST);
                 $a['charger'] = fullname($charger);
@@ -509,13 +602,12 @@ class balance_op extends balance {
 
             case self::D_CM_ACCESS:
                 $helper = $this->helper ?? new cm($thingid, $this->userid);
-                $module = $helper->cm;
                 $course = $helper->get_course();
                 $this->courseid = $course->id;
                 $name = $course->fullname;
                 $name .= ': ';
                 $name .= get_string('module', 'availability_wallet');
-                $name .= '(' . $module->name . ')';
+                $name .= '(' . $helper->get_name() . ')';
                 $description = get_string('debitdesc', 'availability_wallet', $name);
                 break;
 
@@ -532,7 +624,7 @@ class balance_op extends balance {
                 break;
 
             case self::D_AUTH_FEE:
-                $desc = get_string('debitfee_desc', 'auth_wallet');
+                $description = get_string('debitfee_desc', 'auth_wallet');
                 break;
 
             case self::D_AUTH_EXTRA_FEE:
@@ -580,6 +672,28 @@ class balance_op extends balance {
         bool $refundable = true,
         bool $trigger = true
     ): bool {
+        return $this->run_locked(fn() => $this->do_credit($amount, $by, $thingid, $desc, $refundable, $trigger));
+    }
+
+    /**
+     * The credit operation, to be run inside {@see ::run_locked}.
+     *
+     * @param  float  $amount
+     * @param  string $by
+     * @param  int    $thingid
+     * @param  string $desc
+     * @param  bool   $refundable
+     * @param  bool   $trigger
+     * @return bool
+     */
+    private function do_credit(
+        float $amount,
+        string $by,
+        int $thingid,
+        string $desc,
+        bool $refundable,
+        bool $trigger
+    ): bool {
         global $DB;
 
         if (\in_array($by, [self::USER, self::C_TRANSFER, self::C_REFERRAL])) {
@@ -589,6 +703,7 @@ class balance_op extends balance {
         }
 
         negative_amount::check($amount);
+        $amount = round($amount, self::DECIMALS);
 
         $this->amount = $amount;
 
@@ -869,7 +984,7 @@ class balance_op extends balance {
         }
 
         if (!empty($this->helper) && empty($this->courseid)) {
-            $this->courseid = $this->helper->courseid;
+            $this->courseid = $this->helper->get_course_id();
         }
 
         if (!empty($this->catop)) {
@@ -1028,6 +1143,16 @@ class balance_op extends balance {
      * @param float $amount
      */
     public function turn_to_nonrefundable(float $amount): void {
+        $this->run_locked(fn() => $this->do_turn_to_nonrefundable($amount));
+    }
+
+    /**
+     * The turn to non refundable operation, to be run inside {@see ::run_locked}.
+     *
+     * @param  float $amount
+     * @return void
+     */
+    private function do_turn_to_nonrefundable(float $amount): void {
         if ($this->source == self::WP) {
             return;
         }
@@ -1058,6 +1183,8 @@ class balance_op extends balance {
      */
     public function transfer_to_other(stdClass $data, ?transfer_form $mform = null): string {
         global $USER;
+
+        $this->transferred = false;
 
         if (empty($mform)) {
             $mform = new transfer_form();
@@ -1099,34 +1226,705 @@ class balance_op extends balance {
         $unknownerror = get_string('error');
 
         // Debit the sender.
-        if (!$this->debit($debit, self::USER, $receiver->id)) {
+        $desc = get_string($fee > 0 ? 'transferout_fee_desc' : 'transferout_desc', 'enrol_wallet', [
+            'amount' => mobile::format_amount($credit),
+            'user'   => fullname($receiver),
+            'fee'    => mobile::format_amount($fee),
+        ]);
+
+        $this->transferdesc = $desc;
+
+        try {
+            $debited = $this->debit($debit, self::USER, $receiver->id);
+        } finally {
+            $this->transferdesc = '';
+        }
+
+        if (!$debited) {
             return $unknownerror;
         }
+        $debitid = (int)$this->transactionid;
 
         $this->get_free_cut();
         // Credit the receiver.
-        $a = [
-            'fee'      => $fee,
-            'amount'   => $credit,
-            'receiver' => fullname($receiver),
-        ];
-        $desc = get_string('transferop_desc', 'enrol_wallet', $a);
         $op = new self($receiver->id, $catid);
         $done = false;
 
         try {
-            $done = $op->credit($credit, self::C_TRANSFER, $this->userid, $desc, false);
+            $received = ['amount' => mobile::format_amount($credit), 'user' => fullname($USER)];
+            $received = get_string('transferin_desc', 'enrol_wallet', $received);
+            $done = $op->credit($credit, self::C_TRANSFER, $this->userid, $received, false);
         } catch (\moodle_exception $e) {
             $unknownerror = $e->getMessage();
         }
 
         if (!$done) {
-            $this->credit($debit, self::C_ROLLBACK);
+            // Give the sender back the money as it was taken, else (no record of it) as before.
+            $this->restore($debit, self::C_ROLLBACK, 0, $debitid) ?? $this->credit($debit, self::C_ROLLBACK);
 
             return $unknownerror;
         }
 
+        $this->transferred = true;
+
         return $desc;
+    }
+
+    /**
+     * Whether the last call to {@see self::transfer_to_other()} moved the money.
+     * The message it returns is translated, so it cannot tell.
+     * @return bool
+     */
+    public function is_transferred(): bool {
+        return $this->transferred;
+    }
+
+    /**
+     * The balances of the user, by money type: the main balance (key 0) and each category balance.
+     * The free gift is a part of the non refundable balance.
+     *
+     * @return array[] catid => ['refundable' => float, 'nonrefundable' => float, 'free' => float]
+     */
+    protected function snapshot(): array {
+        $this->check();
+        $snapshot = [0 => [
+            'refundable'    => (float)$this->details->refundable,
+            'nonrefundable' => (float)$this->details->nonrefundable,
+            'free'          => (float)$this->details->freegift,
+        ]];
+        foreach ($this->details->catbalance as $catid => $cat) {
+            $snapshot[(int)$catid] = [
+                'refundable'    => (float)$cat->refundable,
+                'nonrefundable' => (float)$cat->nonrefundable,
+                'free'          => (float)$cat->free,
+            ];
+        }
+        return $snapshot;
+    }
+
+    /**
+     * Keep the money types the last debit took from each balance: compared with the balances before it.
+     *
+     * Of the non refundable money taken, the gift is apart (free); what was taken beyond the balance (a negative
+     * balance allowed) is borrowed.
+     *
+     * @param array[] $before the balances before the debit, {@see self::snapshot()}
+     */
+    protected function save_debit_parts(array $before): void {
+        global $DB;
+        $after = $this->snapshot();
+        $empty = ['refundable' => 0.0, 'nonrefundable' => 0.0, 'free' => 0.0];
+        foreach (array_keys($before + $after) as $catid) {
+            $old = $before[$catid] ?? $empty;
+            $new = $after[$catid] ?? $empty;
+            $borrowed = max(0, -$new['refundable']) - max(0, -$old['refundable']);
+            $free = $old['free'] - $new['free'];
+            $parts = [
+                'refundable'    => round($old['refundable'] - $new['refundable'] - $borrowed, 5),
+                'nonrefundable' => round($old['nonrefundable'] - $new['nonrefundable'] - $free, 5),
+                'free'          => round($free, 5),
+                'borrowed'      => round($borrowed, 5),
+            ];
+            if (max(array_map('abs', $parts)) < 0.00001) {
+                continue;
+            }
+            $DB->insert_record(self::PARTS_TABLE, $parts + [
+                'transactionid' => $this->transactionid,
+                'relatedid'     => 0,
+                'userid'        => $this->userid,
+                'catid'         => $catid,
+                'timecreated'   => timedate::time(),
+            ]);
+        }
+    }
+
+    /**
+     * The money a debit took that was not given back yet, by balance and money type.
+     *
+     * @param  int $debitid the debit transaction
+     * @return array[] catid => ['refundable', 'nonrefundable', 'free', 'borrowed']
+     */
+    public static function get_unrefunded_parts(int $debitid): array {
+        global $DB;
+        $remaining = [];
+        $fields = ['refundable', 'nonrefundable', 'free', 'borrowed'];
+        $records = $DB->get_records_select(
+            self::PARTS_TABLE,
+            'transactionid = :debit OR relatedid = :related',
+            ['debit' => $debitid, 'related' => $debitid],
+            'id ASC'
+        );
+        foreach ($records as $record) {
+            // The parts of the debit, less the parts the refunds of it gave back.
+            $sign = (int)$record->relatedid === $debitid ? -1 : 1;
+            $catid = (int)$record->catid;
+            $remaining[$catid] ??= array_fill_keys($fields, 0.0);
+            foreach ($fields as $field) {
+                $remaining[$catid][$field] += $sign * (float)$record->$field;
+            }
+        }
+        foreach ($remaining as $catid => $parts) {
+            $remaining[$catid] = array_map(fn($value) => max(0, round($value, 5)), $parts);
+        }
+        return $remaining;
+    }
+
+    /**
+     * Give back (a part of) a debit as the money it took: the refundable money as refundable, the non refundable as non
+     * refundable, the gift as gift, each in the balance (main or category) it came from.
+     *
+     * A part of the debit is given back in the same ratio from each money type: a refund of 80 of a payment of 100 made
+     * of 60 refundable and 40 gift gives back 48 refundable and 32 gift. What was given back already by an earlier
+     * refund of the same debit is not given again; more than the rest of the debit is given as gift (as before).
+     *
+     * The refundable money given back becomes non refundable at the end of the refund period counted from the debit
+     * (not from the refund): given back after the period, it is non refundable at once.
+     *
+     * No event, no conditional discount: a refund is not a top-up.
+     *
+     * @param  float  $amount  the amount to give back
+     * @param  string $by      the reason, C_UNENROL or C_ROLLBACK
+     * @param  int    $thingid the enrol instance (0 for a transfer)
+     * @param  int    $debitid the debit given back
+     * @param  string $desc
+     * @return bool|null null when the debit has no record of its money types (older than this feature, or a balance
+     *                   kept in WordPress): the caller gives the amount back as before
+     */
+    public function restore(float $amount, string $by, int $thingid, int $debitid, string $desc = ''): ?bool {
+        return $this->run_locked(fn() => $this->do_restore($amount, $by, $thingid, $debitid, $desc));
+    }
+
+    /**
+     * The restore operation, to be run inside {@see ::run_locked}.
+     *
+     * @param  float  $amount
+     * @param  string $by
+     * @param  int    $thingid
+     * @param  int    $debitid
+     * @param  string $desc
+     * @return bool|null
+     */
+    private function do_restore(float $amount, string $by, int $thingid, int $debitid, string $desc): ?bool {
+        global $DB;
+        negative_amount::check($amount);
+
+        $debit = $this->source == self::MOODLE ? $DB->get_record(
+            'enrol_wallet_transactions',
+            ['id' => $debitid, 'userid' => $this->userid, 'type' => self::DEBIT]
+        ) : false;
+        $remaining = $debit ? self::get_unrefunded_parts($debitid) : [];
+        $total = 0.0;
+        foreach ($remaining as $parts) {
+            $total += array_sum($parts);
+        }
+        if ($amount < 0.00001 || $total < 0.00001) {
+            return null;
+        }
+
+        // In the same ratio from each money type; the rounding difference goes to the largest part.
+        $ratio = min(1, $amount / $total);
+        $given = [];
+        $largest = null;
+        foreach ($remaining as $catid => $parts) {
+            foreach ($parts as $type => $value) {
+                $given[$catid][$type] = round($value * $ratio, 5);
+                if ($largest === null || $value > $remaining[$largest[0]][$largest[1]]) {
+                    $largest = [$catid, $type];
+                }
+            }
+        }
+        $sum = array_sum(array_map('array_sum', $given));
+        $target = round(min($amount, $total), 5);
+        $given[$largest[0]][$largest[1]] = round($given[$largest[0]][$largest[1]] + $target - $sum, 5);
+        $excess = round($amount - $target, 5);
+
+        // The refundable money keeps the refund period of the payment.
+        $config = config::make();
+        $period = (int)$config->refundperiod;
+        $deadline = empty($period) ? 0 : (int)$debit->timecreated + $period;
+        $keeprefundable = !empty($config->enablerefund) && (empty($period) || $deadline > timedate::time());
+
+        $before = new balance($this->userid, (int)$debit->category);
+        $balbefore = $before->get_valid_balance();
+
+        $this->check();
+        $catid = (int)$debit->category;
+        if ($excess > 0) {
+            $given[$catid]['free'] = ($given[$catid]['free'] ?? 0) + $excess;
+        }
+        $requeue = [];
+        foreach ($given as $bucket => $parts) {
+            $refundable = ($parts['refundable'] ?? 0) + ($parts['borrowed'] ?? 0);
+            $nonrefundable = $parts['nonrefundable'] ?? 0;
+            if (!$keeprefundable) {
+                // The refund period of the payment is over: its refundable money comes back non refundable.
+                $nonrefundable += $parts['refundable'] ?? 0;
+                $refundable = $parts['borrowed'] ?? 0;
+            } else if (!empty($parts['refundable']) && !empty($period)) {
+                $requeue[$bucket] = $parts['refundable'];
+            }
+            $free = $parts['free'] ?? 0;
+            $this->add_parts((int)$bucket, $refundable, $nonrefundable, $free);
+        }
+        $this->update();
+        $this->reset();
+
+        $after = new balance($this->userid, $catid);
+        $recorddata = [
+            'userid'      => $this->userid,
+            'type'        => self::CREDIT,
+            'amount'      => $amount,
+            'balbefore'   => $balbefore,
+            'balance'     => $after->get_valid_balance(),
+            'norefund'    => $after->get_valid_nonrefundable(),
+            'category'    => $catid,
+            'opby'        => $by,
+            'thingid'     => $thingid,
+            'descripe'    => $desc,
+            'timecreated' => timedate::time(),
+        ];
+        $this->transactionid = $DB->insert_record('enrol_wallet_transactions', $recorddata);
+        $this->amount = $amount;
+
+        foreach ($given as $bucket => $parts) {
+            $DB->insert_record(self::PARTS_TABLE, [
+                'transactionid' => $this->transactionid,
+                'relatedid'     => $debitid,
+                'userid'        => $this->userid,
+                'catid'         => (int)$bucket,
+                'refundable'    => $parts['refundable'] ?? 0,
+                'nonrefundable' => $parts['nonrefundable'] ?? 0,
+                'free'          => $parts['free'] ?? 0,
+                'borrowed'      => $parts['borrowed'] ?? 0,
+                'timecreated'   => timedate::time(),
+            ]);
+        }
+
+        foreach ($requeue as $bucket => $refundable) {
+            $this->queue_refund_transformation($refundable, (int)$bucket, $deadline);
+        }
+
+        notifications::transaction_notify($recorddata);
+
+        return true;
+    }
+
+    /**
+     * Add money of each type to a balance: a category balance (when the category balances are enabled and the category
+     * exists), else the main balance.
+     *
+     * @param int   $catid         0 for the main balance
+     * @param float $refundable
+     * @param float $nonrefundable the non refundable money, the gift excluded
+     * @param float $free          the gift
+     */
+    private function add_parts(int $catid, float $refundable, float $nonrefundable, float $free): void {
+        $catop = null;
+        if ($catid && $this->catenabled && \core_course_category::get($catid, IGNORE_MISSING, true)) {
+            $catop = new catop($catid, $this->details);
+        }
+        $kinds = [[$refundable, true, false], [$nonrefundable, false, false], [$free, false, true]];
+        foreach ($kinds as [$value, $isrefund, $isfree]) {
+            if ($value < 0.00001) {
+                continue;
+            }
+            if ($catop) {
+                $catop->add($value, $isrefund, $isfree);
+            } else {
+                $this->add_to_main($value, $isrefund, $isfree);
+            }
+        }
+        if ($catop) {
+            $this->details->catbalance = $catop->details;
+        }
+    }
+
+    /**
+     * Queue the transformation of refundable money given back by a refund to non refundable at a given time.
+     * Only the debits after the refund transaction use it up (the refunded debit used up the money it was paid with).
+     *
+     * @param float $amount
+     * @param int   $catid
+     * @param int   $runtime
+     */
+    private function queue_refund_transformation(float $amount, int $catid, int $runtime): void {
+        $task = new turn_non_refundable();
+        $task->set_custom_data([
+            'id'      => $this->transactionid,
+            'userid'  => $this->userid,
+            'amount'  => $amount,
+            'catid'   => $catid,
+            'afterid' => $this->transactionid,
+        ]);
+        $task->set_next_run_time($runtime);
+        \core\task\manager::queue_adhoc_task($task);
+    }
+
+    /**
+     * Move money inside the wallet of the user: from the balance of a category to another one (0 is the main balance), or
+     * between refundable and non refundable in the same balance. The total of the wallet does not change.
+     *
+     * The refundable money is taken first, as a payment does, then the non refundable, the gift at last. A move is not a
+     * top-up: no conditional discount. When a refund period is set, the moved refundable money gets a new one from now.
+     *
+     * @param  int    $from   category id, it may be a deleted category: this is how its balance is rescued
+     * @param  int    $to     category id
+     * @param  float  $amount
+     * @param  string $reason
+     * @param  string $type   one of the constants MOVE_KEEP, MOVE_TO_NONREFUNDABLE or MOVE_TO_REFUNDABLE
+     * @return int[]  the ids of the debit and the credit transactions
+     */
+    public function move(int $from, int $to, float $amount, string $reason, string $type = self::MOVE_KEEP): array {
+        return $this->run_locked(fn() => $this->do_move($from, $to, $amount, $reason, $type));
+    }
+
+    /**
+     * The most that can be moved from a balance.
+     *
+     * @param  int    $from
+     * @param  string $type
+     * @return float
+     */
+    public function get_movable(int $from, string $type = self::MOVE_KEEP): float {
+        $parts = $this->snapshot()[$from] ?? ['refundable' => 0.0, 'nonrefundable' => 0.0];
+
+        return round(max(0, match ($type) {
+            self::MOVE_TO_NONREFUNDABLE => $parts['refundable'],
+            self::MOVE_TO_REFUNDABLE    => $parts['nonrefundable'],
+            // A negative refundable balance is a debt.
+            default                     => $parts['refundable'] + $parts['nonrefundable'],
+        }), 5);
+    }
+
+    /**
+     * The move operation, to be run inside {@see ::run_locked}.
+     *
+     * @param  int    $from
+     * @param  int    $to
+     * @param  float  $amount
+     * @param  string $reason
+     * @param  string $type
+     * @return int[]
+     */
+    private function do_move(int $from, int $to, float $amount, string $reason, string $type): array {
+        global $DB, $USER;
+
+        negative_amount::check($amount);
+        $amount = round($amount, self::DECIMALS);
+        $types = [self::MOVE_KEEP, self::MOVE_TO_NONREFUNDABLE, self::MOVE_TO_REFUNDABLE];
+        $config = config::make();
+
+        if (
+            $this->source != self::MOODLE
+            || !\in_array($type, $types, true)
+            || ($from === $to && $type === self::MOVE_KEEP)
+            || ($type === self::MOVE_TO_REFUNDABLE && empty($config->enablerefund))
+            || ($to && (!$this->catenabled || !\core_course_category::get($to, IGNORE_MISSING, true)))
+        ) {
+            throw new \moodle_exception('move_invalid', 'enrol_wallet');
+        }
+
+        if ($amount <= 0 || $amount > $this->get_movable($from, $type)) {
+            throw new negative_balance($this->get_movable($from, $type), $amount);
+        }
+
+        $before = $this->snapshot();
+        $parts = $before[$from];
+
+        // What is taken of each type.
+        $refundable = $type === self::MOVE_TO_REFUNDABLE ? 0 : round(min($amount, max(0, $parts['refundable'])), 5);
+        $nonrefundable = round($amount - $refundable, 5);
+        // The gift is a part of the non refundable money, and it is taken after the rest of it.
+        $free = round(max(0, $nonrefundable - ($parts['nonrefundable'] - $parts['free'])), 5);
+
+        $taken = ['refundable' => $refundable, 'nonrefundable' => round($nonrefundable - $free, 5), 'free' => $free];
+
+        $this->change_bucket($from, -$refundable, -$nonrefundable, -$free);
+
+        if ($type === self::MOVE_TO_REFUNDABLE) {
+            [$refundable, $nonrefundable, $free] = [$amount, 0, 0];
+        } else if ($type === self::MOVE_TO_NONREFUNDABLE) {
+            [$refundable, $nonrefundable] = [0, $amount];
+        }
+
+        $middle = $this->snapshot();
+        $this->change_bucket($to, $refundable, $nonrefundable, $free);
+        $this->update();
+        $after = $this->snapshot();
+
+        $this->amount = $amount;
+        $ids = [];
+        $sides = [[self::DEBIT, $from, $before, $middle], [self::CREDIT, $to, $middle, $after]];
+
+        foreach ($sides as [$side, $catid, $old, $new]) {
+            $recorddata = [
+                'userid'      => $this->userid,
+                'type'        => $side,
+                'amount'      => $amount,
+                'balbefore'   => ($old[$catid]['refundable'] ?? 0) + ($old[$catid]['nonrefundable'] ?? 0),
+                'balance'     => $new[$catid]['refundable'] + $new[$catid]['nonrefundable'],
+                'norefund'    => $new[$catid]['nonrefundable'],
+                'category'    => $catid,
+                'opby'        => self::MOVE,
+                'thingid'     => $USER->id,
+                'descripe'    => get_string('move_desc', 'enrol_wallet', [
+                    'from'   => self::get_bucket_name($from),
+                    'to'     => self::get_bucket_name($to),
+                    'type'   => $type === self::MOVE_KEEP ? '' : ' (' . get_string("move_type_$type", 'enrol_wallet') . ')',
+                    'reason' => $reason,
+                ]),
+                'timecreated' => timedate::time(),
+            ];
+            $this->transactionid = $ids[] = $DB->insert_record('enrol_wallet_transactions', $recorddata);
+            $this->trigger_transaction_event($side, (int)$USER->id, $recorddata['descripe'], $refundable > 0);
+        }
+
+        // The end of the refund period counts how much refundable money was taken, {@see turn_non_refundable}.
+        $DB->insert_record(self::PARTS_TABLE, $taken + [
+            'borrowed'      => 0,
+            'transactionid' => $ids[0],
+            'relatedid'     => 0,
+            'userid'        => $this->userid,
+            'catid'         => $from,
+            'timecreated'   => timedate::time(),
+        ]);
+
+        notifications::transaction_notify($recorddata);
+
+        if ($refundable > 0 && !empty($config->refundperiod)) {
+            $this->queue_refund_transformation($refundable, $to, timedate::time() + (int)$config->refundperiod);
+        }
+
+        return $ids;
+    }
+
+    /**
+     * What the undo of a transaction would do.
+     *
+     * Only what a user or manager did by hand can be undone: a payment, an enrolment or a coupon has its own way back.
+     *
+     * @param  stdClass $record the transaction
+     * @return array with: problem (key of the string which tells why it cannot be undone, or null), amount and extra: the
+     *               part of the amount that the discount rules added.
+     */
+    public static function get_undo_info(stdClass $record): array {
+        global $DB;
+
+        $info = ['problem' => null, 'amount' => (float)$record->amount, 'extra' => 0.0];
+
+        if ($record->opby !== self::USER || (float)$record->amount <= 0) {
+            $info['problem'] = 'undo_notmanual';
+        } else if ($DB->record_exists('enrol_wallet_transactions', ['opby' => self::UNDO, 'thingid' => $record->id])) {
+            $info['problem'] = 'undo_already';
+        } else if ($record->type === self::DEBIT) {
+            $left = array_sum(array_map('array_sum', self::get_unrefunded_parts((int)$record->id)));
+
+            // The resets and the debits before the version 6.3 did not save what they took from each balance.
+            if (abs($left - (float)$record->amount) > 0.001) {
+                $info['problem'] = 'undo_noparts';
+            }
+        } else {
+            // The extra of the discount rules is the next transaction of the user: both are saved under one lock.
+            $select = 'userid = :userid AND id > :id';
+            $params = ['userid' => $record->userid, 'id' => $record->id];
+            $next = $DB->get_records_select('enrol_wallet_transactions', $select, $params, 'id ASC', '*', 0, 1);
+            $next = reset($next);
+
+            if ($next && $next->opby === self::C_DISCOUNT && (int)$next->category === (int)$record->category) {
+                $info['extra'] = (float)$next->amount;
+                $info['amount'] = round($info['amount'] + $info['extra'], 5);
+            }
+        }
+
+        return $info;
+    }
+
+    /**
+     * Undo a credit or a debit that was done by hand, one time only.
+     *
+     * A debit is given back as the same types of money to the same balances. A credit is taken, with the extra of the
+     * discount rules, from the balance it was added to: it is refused if the user has already spent the money.
+     *
+     * @param  int    $id     the transaction to undo
+     * @param  string $reason
+     * @return int the id of the new transaction
+     * @throws \moodle_exception if it cannot be undone
+     */
+    public function undo(int $id, string $reason): int {
+        return $this->run_locked(fn() => $this->do_undo($id, $reason));
+    }
+
+    /**
+     * The undo operation, to be run inside {@see ::run_locked}.
+     *
+     * @param  int    $id
+     * @param  string $reason
+     * @return int
+     */
+    private function do_undo(int $id, string $reason): int {
+        global $DB, $USER;
+
+        if ($this->source != self::MOODLE) {
+            throw new \moodle_exception('move_invalid', 'enrol_wallet');
+        }
+
+        $record = $DB->get_record('enrol_wallet_transactions', ['id' => $id, 'userid' => $this->userid], '*', MUST_EXIST);
+        $info = self::get_undo_info($record);
+
+        if ($info['problem']) {
+            throw new \moodle_exception($info['problem'], 'enrol_wallet');
+        }
+
+        $amount = $info['amount'];
+        $desc = get_string('undo_desc', 'enrol_wallet', ['id' => $id, 'user' => fullname($USER), 'reason' => $reason]);
+
+        if ($record->type === self::DEBIT) {
+            if (!$this->do_restore($amount, self::UNDO, $id, $id, $desc)) {
+                throw new \moodle_exception('undo_noparts', 'enrol_wallet');
+            }
+
+            $this->trigger_transaction_event(self::CREDIT, (int)$USER->id, $desc, false);
+
+            return $this->transactionid;
+        }
+
+        $catid = (int)$record->category;
+        $before = $this->snapshot();
+        $parts = $before[$catid] ?? ['refundable' => 0.0, 'nonrefundable' => 0.0, 'free' => 0.0];
+
+        if ($amount > $this->get_movable($catid)) {
+            throw new negative_balance($this->get_movable($catid), $amount);
+        }
+
+        // The refundable money first, then the non refundable, the gift at last: as any debit.
+        $refundable = round(min($amount, max(0, $parts['refundable'])), 5);
+        $nonrefundable = round($amount - $refundable, 5);
+        $free = round(max(0, $nonrefundable - ($parts['nonrefundable'] - $parts['free'])), 5);
+        $this->change_bucket($catid, -$refundable, -$nonrefundable, -$free);
+        $this->save_correction(self::DEBIT, $catid, $amount, $before, self::UNDO, $id, $desc);
+        $this->save_debit_parts($before);
+
+        return $this->transactionid;
+    }
+
+    /**
+     * What the user owes on the main balance: a debit can make it negative when a manager allows that.
+     *
+     * @return float 0 if there is no debt
+     */
+    public function get_debt(): float {
+        $main = $this->snapshot()[0];
+
+        return round(max(0, -($main['refundable'] + $main['nonrefundable'])), 5);
+    }
+
+    /**
+     * Drop the debt of the user: the main balance goes from negative to 0. The category balances do not change, and it is
+     * not a top-up, so the discount rules are not applied.
+     *
+     * @param  string $reason
+     * @return int the id of the transaction
+     * @throws \moodle_exception if there is no debt
+     */
+    public function clear_debt(string $reason): int {
+        return $this->run_locked(function () use ($reason) {
+            global $USER;
+
+            $debt = $this->get_debt();
+
+            if ($this->source != self::MOODLE || $debt <= 0) {
+                throw new \moodle_exception('cleardebt_nodebt', 'enrol_wallet');
+            }
+
+            $before = $this->snapshot();
+            $desc = get_string('cleardebt_desc', 'enrol_wallet', ['user' => fullname($USER), 'reason' => $reason]);
+            $this->change_bucket(0, $debt, 0, 0);
+            $this->save_correction(self::CREDIT, 0, $debt, $before, self::USER, (int)$USER->id, $desc);
+
+            return $this->transactionid;
+        });
+    }
+
+    /**
+     * Save the balance after a correction on one balance, with its transaction, event and notification.
+     *
+     * @param string  $type    DEBIT or CREDIT
+     * @param int     $catid
+     * @param float   $amount
+     * @param array[] $before  the balances before it, {@see self::snapshot()}
+     * @param string  $by
+     * @param int     $thingid
+     * @param string  $desc
+     */
+    private function save_correction(
+        string $type,
+        int $catid,
+        float $amount,
+        array $before,
+        string $by,
+        int $thingid,
+        string $desc
+    ): void {
+        global $DB, $USER;
+
+        $this->update();
+        $this->amount = $amount;
+        $after = $this->snapshot();
+        $recorddata = [
+            'userid'      => $this->userid,
+            'type'        => $type,
+            'amount'      => $amount,
+            'balbefore'   => $before[$catid]['refundable'] + $before[$catid]['nonrefundable'],
+            'balance'     => ($after[$catid]['refundable'] ?? 0) + ($after[$catid]['nonrefundable'] ?? 0),
+            'norefund'    => $after[$catid]['nonrefundable'] ?? 0,
+            'category'    => $catid,
+            'opby'        => $by,
+            'thingid'     => $thingid,
+            'descripe'    => $desc,
+            'timecreated' => timedate::time(),
+        ];
+        $this->transactionid = $DB->insert_record('enrol_wallet_transactions', $recorddata);
+
+        notifications::transaction_notify($recorddata);
+        $this->trigger_transaction_event($type, (int)$USER->id, $desc, false);
+    }
+
+    /**
+     * Add (or take, when negative) money of each type to exactly one balance, never to its parent categories.
+     *
+     * @param int   $catid         0 for the main balance
+     * @param float $refundable
+     * @param float $nonrefundable the gift included
+     * @param float $free          the gift
+     */
+    private function change_bucket(int $catid, float $refundable, float $nonrefundable, float $free): void {
+        if ($catid === 0) {
+            $this->details->refundable = round($this->details->refundable + $refundable, 5);
+            $this->details->nonrefundable = round($this->details->nonrefundable + $nonrefundable, 5);
+            $this->details->freegift = round($this->details->freegift + $free, 5);
+
+            return;
+        }
+
+        $bucket = $this->details->catbalance[$catid] ??= new catdetails(0, 0, 0);
+        $bucket->refundable = round($bucket->refundable + $refundable, 5);
+        $bucket->nonrefundable = round($bucket->nonrefundable + $nonrefundable, 5);
+        $bucket->free = round($bucket->free + $free, 5);
+    }
+
+    /**
+     * The name of a balance of the wallet: the main one, or a category.
+     *
+     * @param  int    $catid
+     * @return string
+     */
+    public static function get_bucket_name(int $catid): string {
+        if ($catid === 0) {
+            return get_string('mobile_mainbalance', 'enrol_wallet');
+        }
+        $category = \core_course_category::get($catid, IGNORE_MISSING, true);
+
+        return $category ? $category->get_nested_name(false) : get_string('move_deletedcategory', 'enrol_wallet', $catid);
     }
 
     /**
@@ -1136,6 +1934,43 @@ class balance_op extends balance {
      */
     public function get_transaction_id(): ?int {
         return $this->transactionid ?? null;
+    }
+
+    /**
+     * Run an operation that changes the balance of the user: the balance row is locked and loaded again,
+     * and everything the operation writes is committed together or not at all.
+     *
+     * @param  callable $operation
+     * @return mixed    what the operation returns.
+     */
+    private function run_locked(callable $operation): mixed {
+        global $DB;
+
+        if ($this->lockdepth === 0) {
+            // A failed operation must not show the id of an earlier one (the callers check it).
+            $this->transactionid = null;
+        }
+
+        $transaction = $DB->start_delegated_transaction();
+        $this->lockdepth++;
+
+        try {
+            $this->lock_and_reload();
+            $result = $operation();
+            $transaction->allow_commit();
+
+            return $result;
+        } catch (negative_balance | negative_amount $e) {
+            // Refused before anything was written: it must not cancel the transaction of the caller.
+            $transaction->allow_commit();
+
+            throw $e;
+        } catch (Throwable $e) {
+            $this->reset();
+            $transaction->rollback($e);
+        } finally {
+            $this->lockdepth--;
+        }
     }
 
     /**
@@ -1151,17 +1986,16 @@ class balance_op extends balance {
     }
 
     /**
-     * Fallbback in case of transaction fail.
+     * Fallback in case of transaction fail: the numbers held by this object are dropped, so the next inquiry
+     * reads what is really in the database, then the exception is thrown again.
+     * The database changes are cancelled by the transaction that is running the operation.
+     *
      * @param  Throwable $e
-     * @param  self|null $cloned
+     * @param  self|null $cloned kept for the old callers, not used.
      * @return never
      */
     public function fallback(Throwable $e, ?self $cloned = null): never {
-        if ($cloned === null) {
-            $cloned = array_shift($this->savepoints);
-        }
-
-        $cloned?->update();
+        $this->reset();
 
         throw $e;
     }

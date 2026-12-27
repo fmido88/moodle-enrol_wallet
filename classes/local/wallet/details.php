@@ -252,14 +252,14 @@ class details implements IteratorAggregate {
             'mainnonrefundable'  => $this->nonrefundable,
             'mainbalance'        => $this->mainbalance,
             'mainfree'           => $this->mainfree,
-            'totalbalance'       => $this->balance,
+            'totalbalance'       => $this->total,
             'totalnonrefundable' => $this->totalnonrefundable,
             'totalrefundable'    => $this->totalrefundable,
             'totalfree'          => $this->totalfree,
             'validbalance'       => $this->valid,
-            'validnonrefundable' => $this->validrefundable,
+            'validnonrefundable' => $this->validnonrefundable,
             'validrefundable'    => $this->validrefundable,
-            'validfree'          => $this->vaildfree,
+            'validfree'          => $this->validfree,
         ];
 
         return new ArrayIterator($properties);

@@ -33,6 +33,13 @@ use stdClass;
  */
 class balance {
     /**
+     * Pass this as the category to work on the main balance, whatever course page is shown.
+     * Without a category the balance falls back to the category of the current course.
+     * @var int
+     */
+    public const MAIN_ONLY = -1;
+
+    /**
      * Source of wallet is moodle.
      */
     public const MOODLE = 1;
@@ -127,6 +134,7 @@ class balance {
         $this->catenabled = (bool)$config->catbalance && ($this->source == self::MOODLE);
 
         $this->catid = $this->catenabled ? match (true) {
+            $category === self::MAIN_ONLY                 => 0,
             empty($category) && !empty($COURSE->category) => $COURSE->category,
             \is_object($category)                         => $category->id,
             is_number($category) && $category > 0         => $category,
@@ -135,7 +143,9 @@ class balance {
 
         $this->set_balance_details();
 
-        $this->update();
+        // Reading a balance must not save it again: this has no lock, so it would write old numbers over an operation
+        // that another request makes at the same time. Only the balance that came from WordPress is copied here.
+        $this->update($this->source != self::MOODLE);
     }
 
     /**
@@ -268,7 +278,17 @@ class balance {
             $record->catid = 0;
             $record->timecreated = timedate::time();
             $record->timemodified = timedate::time();
-            $record->id = $DB->insert_record(self::BALANCE_T, $record);
+
+            try {
+                $record->id = $DB->insert_record(self::BALANCE_T, $record);
+            } catch (\dml_write_exception $e) {
+                // Another request of the same user has just created it.
+                $record = $DB->get_record(self::BALANCE_T, ['userid' => $userid, 'catid' => 0]);
+
+                if (!$record) {
+                    throw $e;
+                }
+            }
         }
         $this->recordid = $record->id;
 
@@ -300,7 +320,10 @@ class balance {
         $record->catid = 0;
 
         if (empty($this->recordid)) {
-            unset($record->id);
+            $this->recordid = $DB->get_field(self::BALANCE_T, 'id', ['userid' => $this->userid, 'catid' => 0]);
+        }
+
+        if (empty($this->recordid)) {
             $record->userid = $this->userid;
             $record->timecreated = timedate::time();
             $this->recordid = $DB->insert_record(self::BALANCE_T, $record);
@@ -410,6 +433,35 @@ class balance {
         if (empty($this->details)) {
             $this->set_balance_details();
         }
+    }
+
+    /**
+     * Lock the main balance row of the user until the end of the current transaction, then load the balances again.
+     *
+     * An object that was created before another request changed the balance holds old numbers: the lock makes the
+     * requests of one user run one after the other, and the reload makes each of them start from what is in the database.
+     * Must be called inside a database transaction, else the lock ends with the statement.
+     */
+    protected function lock_and_reload(): void {
+        global $DB;
+
+        if ($this->source != self::MOODLE) {
+            return;
+        }
+
+        // Be sure the row exists, then lock it.
+        $this->get_record();
+
+        if (\in_array($DB->get_dbfamily(), ['mysql', 'postgres'], true)) {
+            $sql = 'SELECT id FROM {' . self::BALANCE_T . '} WHERE userid = :userid AND catid = 0 FOR UPDATE';
+            // On postgres a query without a limit is declared as a WITH HOLD cursor, where FOR UPDATE is not allowed.
+            // On mysql the limit would be added after the FOR UPDATE, which is a syntax error.
+            $limit = $DB->get_dbfamily() === 'postgres' ? 1 : 0;
+            $DB->get_records_sql($sql, ['userid' => $this->userid], 0, $limit);
+        }
+
+        $this->reset();
+        $this->set_balance_details();
     }
 
     /**

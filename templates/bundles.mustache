@@ -17,10 +17,15 @@
 {{!
     @template enrol_wallet/bundles
 
-    Bundles buttons
+    The quick top up values as cards.
 
     Example context (json):
     {
+        "hasbundles": true,
+        "bundles": [
+            {"method": "post", "url": "https://example.com", "id": "bundle1", "params": [], "discount": "20",
+             "receive": "200.00 EGP", "pay": "160.00 EGP", "save": "40.00 EGP", "category": "Site", "description": "For 4 courses"}
+        ]
     }
 }}
 {{#hasbundles}}

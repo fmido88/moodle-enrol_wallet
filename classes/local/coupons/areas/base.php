@@ -167,7 +167,7 @@ abstract class base {
      * @param  int              $catid
      * @return cat_entity|mixed
      */
-    final public function get_cat_entity(int $catid) {
+    final public static function get_cat_entity(int $catid) {
         if (!isset(self::$catentities[$catid])) {
             self::$catentities[$catid] = new cat_entity($catid);
         }

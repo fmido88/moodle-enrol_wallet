@@ -50,11 +50,24 @@ if (isset($config->walletsource)) {
 // That is because enrolment plugins not loading the settings unless the user has the capability moodle/site:config.
 // Working on solution.
 if ($captransactions || $capbulkedit || $capcouponview || $capcouponcreate || $capcredit) {
-    // Adding new admin category.
+    // The pages below are found here by the search of the administration, but not listed: the dashboard has their links.
     $ADMIN->add('modules', new admin_category(
         'enrol_wallet_settings',
         get_string('bulkfolder', 'enrol_wallet'),
-        false
+        true
+    ));
+}
+
+// Next to the settings of the plugin, where the pages were before.
+if ($ADMIN->locate('enrol_wallet_settings')) {
+    $ADMIN->add('enrolments', new admin_externalpage(
+        'enrol_wallet_dashboard',
+        get_string('dashboard', 'enrol_wallet'),
+        manage::DASHBOARD->url(),
+        ['enrol/wallet:transaction', 'enrol/wallet:bulkedit', 'enrol/wallet:viewcoupon', 'enrol/wallet:createcoupon',
+            'enrol/wallet:creditdebit'],
+        false,
+        $context
     ));
 }
 
@@ -65,7 +78,7 @@ if ($capcouponcreate && $ismoodle) {
         get_string('coupon_generation', 'enrol_wallet'),
         manage::GENERATE_COUPON->url(),
         'enrol/wallet:createcoupon',
-        false,
+        true,
         $context
     ));
 }
@@ -77,7 +90,7 @@ if ($capcouponcreate && $capcouponedit && $ismoodle) {
         get_string('upload_coupons', 'enrol_wallet'),
         manage::UPLOAD_COUPONS->url(),
         'enrol/wallet:createcoupon',
-        false,
+        true,
         $context
     ));
 }
@@ -89,7 +102,7 @@ if ($capcouponview && $ismoodle) {
         get_string('coupon_table', 'enrol_wallet'),
         reports::COUPONS->url(),
         'enrol/wallet:viewcoupon',
-        false,
+        true,
         $context
     ));
     // Adding page to view coupons usage.
@@ -98,7 +111,7 @@ if ($capcouponview && $ismoodle) {
         get_string('coupon_usage', 'enrol_wallet'),
         reports::COUPONS_USAGE->url(),
         'enrol/wallet:viewcoupon',
-        false,
+        true,
         $context
     ));
 }
@@ -110,7 +123,7 @@ if ($capcredit) {
         get_string('chargingoptions', 'enrol_wallet'),
         manage::CHARGE->url(),
         'enrol/wallet:creditdebit',
-        false,
+        true,
         $context
     ));
 }
@@ -119,7 +132,7 @@ if ($captransactions) {
     // Adding page to show user's transactions.
     $url = reports::TRANSACTIONS->url();
     $pagename = get_string('transactions', 'enrol_wallet');
-    $page = new admin_externalpage('wallettransactions', $pagename, $url, 'enrol/wallet:transaction', false, $context);
+    $page = new admin_externalpage('wallettransactions', $pagename, $url, 'enrol/wallet:transaction', true, $context);
     $ADMIN->add('enrol_wallet_settings', $page);
 }
 
@@ -127,7 +140,7 @@ if ($capviewbalance) {
     // Page for report balance.
     $url = reports::BALANCES->url();
     $pagename = get_string('balances', 'enrol_wallet');
-    $page = new admin_externalpage('walletbalances', $pagename, $url, 'enrol/wallet:viewotherbalance', false, $context);
+    $page = new admin_externalpage('walletbalances', $pagename, $url, 'enrol/wallet:viewotherbalance', true, $context);
     $ADMIN->add('enrol_wallet_settings', $page);
 }
 
@@ -140,7 +153,7 @@ if ($capbulkedit) {
         $bulkeditor,
         manage::BULKENROLMENTS->url(),
         'enrol/wallet:bulkedit',
-        false,
+        true,
         $context
     ));
 
@@ -151,7 +164,7 @@ if ($capbulkedit) {
         $walletbulk,
         manage::BULKINSTANCES->url(),
         'enrol/wallet:bulkedit',
-        false,
+        true,
         $context
     ));
 }

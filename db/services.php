@@ -21,6 +21,7 @@
  * @copyright 2023 Mo Farouk <phun.for.physics@gmail.com>
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
 defined('MOODLE_INTERNAL') || die;
 
 $functions = [
@@ -51,6 +52,37 @@ $functions = [
         'classname'   => 'enrol_wallet\external\balance_op',
         'methodname'  => 'get_balance',
         'description' => 'Get the balance data for a certain user',
+        'type'        => 'read',
+        'services'    => [],
+        'ajax'        => true,
+    ],
+    'enrol_wallet_mobile_quote' => [
+        'classname'   => 'enrol_wallet\external\mobile_quote',
+        'description' => 'Get the price of a course for the current user, for the Moodle app.',
+        'type'        => 'read',
+        'services'    => [MOODLE_OFFICIAL_MOBILE_SERVICE],
+    ],
+    'enrol_wallet_mobile_enrol' => [
+        'classname'   => 'enrol_wallet\external\mobile_enrol',
+        'description' => 'Enrol the current user and pay from the wallet, for the Moodle app.',
+        'type'        => 'write',
+        'services'    => [MOODLE_OFFICIAL_MOBILE_SERVICE],
+    ],
+    'enrol_wallet_mobile_coupon' => [
+        'classname'   => 'enrol_wallet\external\mobile_coupon',
+        'description' => 'Add the money of a coupon to the wallet of the current user, for the Moodle app.',
+        'type'        => 'write',
+        'services'    => [MOODLE_OFFICIAL_MOBILE_SERVICE],
+    ],
+    'enrol_wallet_mobile_transfer' => [
+        'classname'   => 'enrol_wallet\external\mobile_transfer',
+        'description' => 'Send balance of the current user to another user, for the Moodle app.',
+        'type'        => 'write',
+        'services'    => [MOODLE_OFFICIAL_MOBILE_SERVICE],
+    ],
+    'enrol_wallet_get_tab' => [
+        'classname'   => 'enrol_wallet\external\get_tab',
+        'description' => 'Get the content of a tab of the wallet page or the wallet summary',
         'type'        => 'read',
         'services'    => [],
         'ajax'        => true,

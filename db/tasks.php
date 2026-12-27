@@ -21,6 +21,7 @@
  * @copyright  2023 Mo Farouk <phun.for.physics@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
 defined('MOODLE_INTERNAL') || die();
 
 $tasks = [
@@ -49,6 +50,16 @@ $tasks = [
         'blocking'  => 0,
         'minute'    => '*/20',
         'hour'      => '*',
+        'day'       => '*',
+        'month'     => '*',
+        'dayofweek' => '*',
+        'disabled'  => 0,
+    ],
+    [
+        'classname' => '\enrol_wallet\task\check_balances',
+        'blocking'  => 0,
+        'minute'    => 'R',
+        'hour'      => '3',
         'day'       => '*',
         'month'     => '*',
         'dayofweek' => '*',

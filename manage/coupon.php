@@ -25,6 +25,7 @@
 use enrol_wallet\form\coupons_generator;
 use enrol_wallet\local\urls\manage;
 use enrol_wallet\local\urls\reports;
+use enrol_wallet\output\management_page;
 use enrol_wallet\local\utils\timedate;
 use enrol_wallet\task\generate_coupons;
 
@@ -39,11 +40,7 @@ require_capability('enrol/wallet:createcoupon', $systemcontext);
 
 $pageurl = manage::GENERATE_COUPON->url();
 // Setup the page.
-$PAGE->set_pagelayout('admin');
-$PAGE->set_context($systemcontext);
-$PAGE->set_url($pageurl);
-$PAGE->set_title(get_string('coupon_generation_title', 'enrol_wallet'));
-$PAGE->set_heading(get_string('coupon_generation_heading', 'enrol_wallet'));
+$page = management_page::setup(manage::GENERATE_COUPON, get_string('coupon_generation', 'enrol_wallet'));
 
 $mform = new coupons_generator();
 
@@ -129,7 +126,7 @@ if ($options = $mform->get_data()) {
     redirect($pageurl, $msg);
 }
 
-echo $OUTPUT->header();
+echo $page->header();
 
 $mform->display();
 

@@ -56,4 +56,26 @@ final class topup_options_test extends \advanced_testcase {
         $renderer->render($renderable);
         // Todo: Assert that contains some keywords.
     }
+
+    /**
+     * A normal user sees the tellers who can still charge wallets, and only them.
+     * @covers ::get_teller_men
+     */
+    public function test_teller_men_are_displayed_to_normal_users(): void {
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $teller = $generator->create_user(['firstname' => 'Active', 'lastname' => 'Teller']);
+        $former = $generator->create_user(['firstname' => 'Former', 'lastname' => 'Teller']);
+        $roleid = $generator->create_role();
+        assign_capability('enrol/wallet:creditdebit', CAP_ALLOW, $roleid, \context_system::instance());
+        role_assign($roleid, $teller->id, \context_system::instance());
+        \enrol_wallet\local\config::make()->tellermen = "{$teller->id},{$former->id}";
+
+        $this->setUser($generator->create_user());
+        $result = (new topup_options())->get_teller_men(helper::get_wallet_renderer());
+
+        $this->assertNotNull($result);
+        $this->assertStringContainsString('Active Teller', $result['content']);
+        $this->assertStringNotContainsString('Former Teller', $result['content']);
+    }
 }

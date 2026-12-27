@@ -31,6 +31,7 @@ use core_privacy\local\request\approved_contextlist;
 use core_privacy\local\request\approved_userlist;
 use core_privacy\local\request\data_provider;
 use core_privacy\local\request\userlist;
+use core_privacy\local\request\writer;
 use enrol_wallet\local\config;
 use enrol_wallet\local\wallet\balance;
 
@@ -40,16 +41,15 @@ use enrol_wallet\local\wallet\balance;
  * @copyright  2023 Mo Farouk <phun.for.physics@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-class provider implements
-    consumer_provider,
-    core_provider,
-    data_provider {
+class provider implements consumer_provider, \core_privacy\local\request\user_preference_provider, core_provider, data_provider {
     /**
      * Returns meta data about this system.
      * @param  collection $collection The initialized collection to add items to.
      * @return collection A listing of user data stored through this system.
      */
     public static function get_metadata(collection $collection): collection {
+        $collection->add_user_preference('enrol_wallet_couponfails', 'privacy:metadata:preference:couponfails');
+
         $collection->add_database_table('enrol_wallet_items', [
             'userid'     => 'privacy:metadata:enrol_wallet_items:userid',
             'cost'       => 'privacy:metadata:enrol_wallet_items:cost',
@@ -73,6 +73,13 @@ class provider implements
             'norefund'  => 'privacy:metadata:enrol_wallet_transactions:norefund',
             'descripe'  => 'privacy:metadata:enrol_wallet_transactions:description',
         ], 'privacy:metadata:enrol_wallet_transactions');
+
+        $collection->add_database_table('enrol_wallet_tx_parts', [
+            'userid'        => 'privacy:metadata:enrol_wallet_tx_parts:userid',
+            'refundable'    => 'privacy:metadata:enrol_wallet_tx_parts:refundable',
+            'nonrefundable' => 'privacy:metadata:enrol_wallet_tx_parts:nonrefundable',
+            'free'          => 'privacy:metadata:enrol_wallet_tx_parts:free',
+        ], 'privacy:metadata:enrol_wallet_tx_parts');
 
         $collection->add_database_table('enrol_wallet_coupons_usage', [
             'userid'     => 'privacy:metadata:enrol_wallet_coupons_usage:userid',
@@ -537,6 +544,25 @@ class provider implements
 
         foreach ($itemsids as $itemid) {
             $DB->delete_records('enrol_wallet_items', ['id' => $itemid]);
+        }
+    }
+
+    /**
+     * Export the user preferences of the user.
+     *
+     * @param  int  $userid
+     * @return void
+     */
+    public static function export_user_preferences(int $userid) {
+        $value = get_user_preferences('enrol_wallet_couponfails', null, $userid);
+
+        if ($value !== null) {
+            writer::export_user_preference(
+                'enrol_wallet',
+                'enrol_wallet_couponfails',
+                $value,
+                get_string('privacy:metadata:preference:couponfails', 'enrol_wallet')
+            );
         }
     }
 }

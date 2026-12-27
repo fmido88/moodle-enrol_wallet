@@ -17,6 +17,7 @@
 namespace enrol_wallet\output;
 
 use core_course_renderer;
+use enrol_wallet\local\config;
 use moodle_page;
 
 /**
@@ -27,6 +28,18 @@ use moodle_page;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class helper {
+    /**
+     * An amount with the currency, for a <bdi dir="ltr"> element: the sign, the number and the currency keep their order
+     * in right to left languages.
+     *
+     * @param  float  $amount
+     * @param  bool   $signed also show the plus.
+     * @return string
+     */
+    public static function money(float $amount, bool $signed = false): string {
+        return trim(($signed && $amount > 0 ? '+' : '') . format_float($amount, 2) . ' ' . config::make()->currency);
+    }
+
     /**
      * Get instance of enrol wallet renderer.
      * @param  ?moodle_page $page

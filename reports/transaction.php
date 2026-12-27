@@ -25,6 +25,7 @@
 use core_reportbuilder\local\filters\user as user_filter;
 use core_reportbuilder\system_report_factory;
 use enrol_wallet\local\urls\reports;
+use enrol_wallet\output\management_page;
 use enrol_wallet\output\transaction_chart;
 use enrol_wallet\reportbuilder\local\systemreports\transactions;
 
@@ -39,11 +40,7 @@ $systemcontext = context_system::instance();
 
 // Setup the page.
 $title = get_string('transactions', 'enrol_wallet');
-$PAGE->set_context($systemcontext);
-$PAGE->set_title($title);
-$PAGE->set_heading($title);
-
-reports::TRANSACTIONS->set_page_url_to_me(['pagesize' => $pagesize]);
+$page = management_page::setup(reports::TRANSACTIONS, $title, ['pagesize' => $pagesize]);
 
 $report = system_report_factory::create(transactions::class, $systemcontext);
 
@@ -63,7 +60,7 @@ if ($canviewall && ($userid = optional_param('userid', null, PARAM_INT))) {
 
 $charts = (new transaction_chart($report))->get_output($PAGE->get_renderer('core'));
 
-echo $OUTPUT->header();
+echo $page->header();
 
 echo $charts;
 

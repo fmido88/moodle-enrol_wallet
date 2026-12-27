@@ -163,7 +163,8 @@ class options {
         }
 
         foreach ($allcohorts as $c) {
-            $cohorts[$c->id] = format_string($c->name, true, ['context' => context::instance_by_id($c->contextid)]);
+            $cohortcontext = context::instance_by_id($c->contextid, IGNORE_MISSING) ?: \context_system::instance();
+            $cohorts[$c->id] = format_string($c->name, true, ['context' => $cohortcontext]);
 
             if ($c->idnumber) {
                 $cohorts[$c->id] .= ' [' . s($c->idnumber) . ']';

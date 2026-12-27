@@ -23,6 +23,7 @@
  */
 
 use enrol_wallet\form\applycoupon_form;
+use enrol_wallet\local\coupons\coupons;
 use enrol_wallet\local\urls\actions;
 
 require_once(__DIR__ . '/../../../config.php');
@@ -30,11 +31,13 @@ require_once(__DIR__ . '/../../../config.php');
 // Any error displaying causing page to not redirect and charging operation may be proceeded twice.
 set_debugging(DEBUG_NONE, false);
 require_login(null, false);
+// Applying a coupon changes the balance: only the forms of this site can do it, not a link from elsewhere.
+require_sesskey();
 
 $data = [
     'cancel'       => optional_param('cancel', false, PARAM_BOOL),
     'submitcoupon' => optional_param('submitcoupon', false, PARAM_BOOL),
-    'coupon'       => required_param('coupon', PARAM_ALPHANUMEXT),
+    'coupon'       => coupons::clean_code(required_param('coupon', PARAM_RAW)),
     'instanceid'   => optional_param('instanceid', null, PARAM_INT),
     'cmid'         => optional_param('cmid', null, PARAM_INT),
     'sectionid'    => optional_param('sectionid', null, PARAM_INT),
@@ -45,7 +48,15 @@ $data = [
 $url = actions::APPLY_COUPON->url($data);
 $PAGE->set_url($url);
 
-$form = new applycoupon_form();
+$instance = new stdClass();
+$instance->id = $data['instanceid'];
+$instance->instanceid = $data['instanceid'];
+$instance->cmid = $data['cmid'];
+$instance->sectionid = $data['sectionid'];
+$instance->courseid = $data['courseid'];
+$instance->url = $data['url'];
+
+$form = new applycoupon_form(customdata: (object)['instance' => $instance]);
 $redirect = $form->process_coupon_data($data);
 
 if (!PHPUNIT_TEST) {

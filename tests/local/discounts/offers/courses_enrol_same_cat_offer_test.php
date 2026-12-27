@@ -114,6 +114,69 @@ final class courses_enrol_same_cat_offer_test extends \advanced_testcase {
     }
 
     /**
+     * Two enrolments in one course are not two courses.
+     *
+     * @covers ::validate_offer
+     */
+    public function test_validate_offer_counts_courses(): void {
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $first = $generator->create_course();
+        $second = $generator->create_course();
+        $target = $generator->create_course();
+        $user = $generator->create_user();
+
+        $selfplugin = enrol_get_plugin('self');
+        $selfplugin->update_status(
+            current(array_filter(enrol_get_instances($first->id, false), fn ($instance) => $instance->enrol === 'self')),
+            ENROL_INSTANCE_ENABLED
+        );
+        $generator->enrol_user($user->id, $first->id);
+        $generator->enrol_user($user->id, $first->id, null, 'self');
+
+        $offer = courses_enrol_same_cat_offer::mock_offer($generator, 25.0, [$first->id, $second->id], 'all');
+        $instance = new courses_enrol_same_cat_offer($offer, $target->id, $user->id);
+        $this->assertFalse($instance->validate_offer());
+
+        $generator->enrol_user($user->id, $second->id);
+        $this->assertTrue($instance->validate_offer());
+    }
+
+    /**
+     * With "active only" the suspended, expired and future enrolments are not counted.
+     *
+     * @covers ::validate_offer
+     */
+    public function test_validate_offer_active_only(): void {
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $target = $generator->create_course();
+        $user = $generator->create_user();
+        $now = time();
+
+        $cases = [
+            'active'    => [0, 0, ENROL_USER_ACTIVE, true],
+            'suspended' => [0, 0, ENROL_USER_SUSPENDED, false],
+            'expired'   => [$now - DAYSECS, $now - HOURSECS, ENROL_USER_ACTIVE, false],
+            'future'    => [$now + DAYSECS, 0, ENROL_USER_ACTIVE, false],
+        ];
+
+        foreach ($cases as $name => [$start, $end, $status, $expected]) {
+            $course = $generator->create_course();
+            $generator->enrol_user($user->id, $course->id, null, 'manual', $start, $end, $status);
+            $offer = courses_enrol_same_cat_offer::mock_offer($generator, 25.0, [$course->id], 'all');
+
+            $offer->activeonly = false;
+            $instance = new courses_enrol_same_cat_offer($offer, $target->id, $user->id);
+            $this->assertTrue($instance->validate_offer(), $name);
+
+            $offer->activeonly = true;
+            $instance = new courses_enrol_same_cat_offer($offer, $target->id, $user->id);
+            $this->assertSame($expected, $instance->validate_offer(), $name);
+        }
+    }
+
+    /**
      * Test courses_enrol_same_cat_offer::add_form_element() creates courses/condition fields.
      *
      * @covers ::add_form_element
@@ -132,6 +195,8 @@ final class courses_enrol_same_cat_offer_test extends \advanced_testcase {
         $names = array_map(fn ($e) => $e->getName(), $mform->_elements);
         $this->assertContains('offer_ce_courses_0', $names);
         $this->assertContains('offer_ce_condition_0', $names);
+        $this->assertContains('offer_ce_activeonly_0', $names);
+        $this->assertContains('offer_ce_walletonly_0', $names);
     }
 
     /**

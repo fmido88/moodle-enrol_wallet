@@ -38,7 +38,7 @@ enum pages: string {
     // Transfer balance to another user page.
     case TRANSFER = 'pages/transfer.php';
     // Wallet home page.
-    case WALLET = 'wallet.php#linkbalance';
+    case WALLET = 'wallet.php';
     // Wallet topup tab page.
     case WALLET_TOPUP = 'wallet.php#linktopup';
 }

@@ -565,13 +565,17 @@ final class discount_rules_test extends \advanced_testcase {
         $this->resetAfterTest();
         global $DB;
 
+        config::make()->conditionaldiscount_apply = 1;
+
         // Record initial count.
         $initialcount = $DB->count_records('enrol_wallet_cond_discount');
 
         // Test 1: No rules - should return empty string.
         $result = discount_rules::get_the_discount_line(0);
-        $this->assertIsString($result);
+        $this->assertSame('', $result);
         $this->assertEquals($initialcount, $DB->count_records('enrol_wallet_cond_discount'));
+
+        \enrol_wallet\local\config::make()->conditionaldiscount_apply = 1;
 
         // Test 2: With rules - should return rendered HTML.
         testing::get_generator()->create_discount_rule([
@@ -581,7 +585,7 @@ final class discount_rules_test extends \advanced_testcase {
         ]);
         $result = discount_rules::get_the_discount_line(0);
         $this->assertIsString($result);
-        // The output should contain HTML elements.
+        $this->assertStringContainsString('enrol-wallet-tiers', $result);
 
         // Test 3: With category.
         $category = $this->getDataGenerator()->create_category();

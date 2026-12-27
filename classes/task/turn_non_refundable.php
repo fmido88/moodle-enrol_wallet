@@ -153,6 +153,12 @@ class turn_non_refundable extends \core\task\adhoc_task {
             'checktime' => timedate::time() - $period,
         ];
 
+        if (!empty($data->afterid)) {
+            // Money given back by a refund: only the debits after the refund use it up.
+            $where .= ' AND id > :afterid';
+            $params['afterid'] = (int)$data->afterid;
+        }
+
         if (!empty($this->catid)) {
             $where .= ' AND category = :catid';
             $params['catid'] = $this->catid;
@@ -160,7 +166,7 @@ class turn_non_refundable extends \core\task\adhoc_task {
             $where .= ' AND (category IS NULL OR category = 0)';
         }
 
-        $records = $DB->get_records_select('enrol_wallet_transactions', $where, $params, 'id DESC', 'id, amount');
+        $records = $DB->get_records_select('enrol_wallet_transactions', $where, $params, 'id DESC', 'id, amount, opby');
 
         if (empty($records)) {
             return $amount;
@@ -170,6 +176,11 @@ class turn_non_refundable extends \core\task\adhoc_task {
 
         // Check how much the user spent in this period.
         foreach ($records as $record) {
+            if ($record->opby === op::MOVE) {
+                // Money moved inside the wallet may be non refundable: only its refundable part counts.
+                $debit += (float)$DB->get_field(op::PARTS_TABLE, 'refundable', ['transactionid' => $record->id]);
+                continue;
+            }
             $debit += $record->amount;
         }
 
