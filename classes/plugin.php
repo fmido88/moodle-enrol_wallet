@@ -41,6 +41,7 @@ use enrol_wallet\local\utils\timedate;
 use enrol_wallet\local\wallet\balance;
 use enrol_wallet\local\wallet\balance_op;
 use enrol_wallet\output\payment_info;
+use enrol_wallet\output\pricing_table;
 
 /**
  * wallet enrolment plugin implementation.
@@ -59,6 +60,20 @@ class enrol_wallet_plugin extends enrol_plugin {
      * If the user has insufficient balance even after discount.
      */
     public const INSUFFICIENT_BALANCE_DISCOUNTED = 3;
+
+    /**
+     * Courses for which the pricing table has already been rendered in this request/page object.
+     * @var array<string, bool>
+     */
+    protected static array $renderedpricingcourses = [];
+
+    /**
+     * Clear the per-page pricing table render cache (useful for PHPUnit tests).
+     * @return void
+     */
+    public static function reset_pricing_table_cache(): void {
+        self::$renderedpricingcourses = [];
+    }
 
     /**
      * lasternoller.
@@ -601,6 +616,12 @@ class enrol_wallet_plugin extends enrol_plugin {
      */
     public function hide_due_cheaper_instance(stdClass $thisinstance): bool {
         global $DB, $USER;
+
+        $config = config::make();
+        if (isset($config->hidecheaperinstances) && empty($config->hidecheaperinstances)) {
+            return false;
+        }
+
         $thisinstance = $this->get_helper($thisinstance);
         $courseid = $thisinstance->courseid;
 
@@ -674,9 +695,23 @@ class enrol_wallet_plugin extends enrol_plugin {
      * @return string   html text, usually a form in a text box
      */
     public function enrol_page_hook(stdClass $instance) {
-        global $OUTPUT, $USER, $CFG;
+        global $CFG, $OUTPUT, $PAGE, $USER;
         require_once("$CFG->dirroot/enrol/wallet/locallib.php");
         $instance = $this->get_helper($instance);
+
+        // If pricing cards view is enabled, render all wallet instances together once per course per page.
+        if (!empty(config::make()->enablepricingtable)) {
+            $cachekey = spl_object_id($PAGE) . ':' . $instance->courseid;
+            if (!empty(self::$renderedpricingcourses[$cachekey])) {
+                return '';
+            }
+            self::$renderedpricingcourses[$cachekey] = true;
+
+            $html = $this->render_pricing_table($instance);
+            if (!empty($html)) {
+                return $OUTPUT->box($html, 'generalbox wallet-pricing-box border-0 bg-transparent p-0 shadow-none');
+            }
+        }
 
         // Hide this instance in case of existance of another avaliable one with lower cost.
         if ($this->hide_due_cheaper_instance($instance)) {
@@ -807,6 +842,26 @@ class enrol_wallet_plugin extends enrol_plugin {
         $output .= $offers->format_offers_descriptions();
 
         return $OUTPUT->box($output);
+    }
+
+    /**
+     * Render the responsive pricing cards table comparing enabled wallet instances in the course.
+     *
+     * @param  stdClass $firstinstance One of the course's wallet enrolment instances.
+     * @return string   Rendered HTML, or empty string if there are no enabled instances.
+     */
+    public function render_pricing_table(stdClass $firstinstance): string {
+        global $OUTPUT;
+
+        $firsthelper = $this->get_helper($firstinstance);
+        $table = new pricing_table($this, (int)$firsthelper->courseid);
+        $data = $table->export_for_template($OUTPUT);
+
+        if (empty($data['cards'])) {
+            return '';
+        }
+
+        return $OUTPUT->render($table);
     }
 
     /**
@@ -1337,6 +1392,32 @@ class enrol_wallet_plugin extends enrol_plugin {
         $mform->addRule('cost', get_string('invalidvalue', 'enrol_wallet'), 'required', null, 'client');
         $mform->addRule('cost', get_string('invalidvalue', 'enrol_wallet'), 'numeric', null, 'client');
 
+        // Plan details / features list (rich text editor for pricing cards).
+        $editoroptions = [
+            'subdirs' => 0,
+            'maxbytes' => 0,
+            'maxfiles' => 0,
+            'changeformat' => 0,
+            'context' => $context,
+            'noclean' => false,
+            'trusttext' => false,
+        ];
+        if (!isset($instance->customtext4_editor)) {
+            $instance->customtext4_editor = [
+                'text' => $instance->customtext4 ?? '',
+                'format' => FORMAT_HTML,
+            ];
+        }
+        $mform->addElement(
+            'editor',
+            'customtext4_editor',
+            get_string('cardfeatures', 'enrol_wallet'),
+            ['rows' => 6],
+            $editoroptions
+        );
+        $mform->setType('customtext4_editor', PARAM_RAW);
+        $mform->addHelpButton('customtext4_editor', 'cardfeatures', 'enrol_wallet');
+
         // Payment account.
         if (class_exists('\core_payment\account')) {
             $accounts = \core_payment\helper::get_payment_accounts_menu($context);
@@ -1450,6 +1531,18 @@ class enrol_wallet_plugin extends enrol_plugin {
             $warntext = get_string('instanceeditselfwarningtext', 'core_enrol');
             $mform->addElement('static', 'selfwarn', get_string('instanceeditselfwarning', 'core_enrol'), $warntext);
         }
+
+        // Pricing card appearance options.
+        $mform->addElement('header', 'pricing_card_header', get_string('pricingcardsettings', 'enrol_wallet'));
+
+        $mform->addElement('text', 'customchar2', get_string('cardbadge', 'enrol_wallet'));
+        $mform->setType('customchar2', PARAM_TEXT);
+        $mform->addHelpButton('customchar2', 'cardbadge', 'enrol_wallet');
+
+        $coloroptions = pricing_table::get_color_options();
+        $mform->addElement('select', 'customchar1', get_string('cardcolor', 'enrol_wallet'), $coloroptions);
+        $mform->setDefault('customchar1', '');
+        $mform->addHelpButton('customchar1', 'cardcolor', 'enrol_wallet');
 
         $this->include_availability($instance, $mform, $context);
 
@@ -1748,6 +1841,16 @@ class enrol_wallet_plugin extends enrol_plugin {
             }
         }
 
+        if (isset($data['customchar1'])) {
+            $tovalidate['customchar1'] = array_keys(pricing_table::get_color_options());
+        }
+        if (isset($data['customchar2'])) {
+            $tovalidate['customchar2'] = PARAM_TEXT;
+        }
+        if (isset($data['customtext4'])) {
+            $tovalidate['customtext4'] = PARAM_RAW;
+        }
+
         $typeerrors = $this->validate_param_types($data, $tovalidate);
 
         $offerserrors = offers::validate($data);
@@ -1791,7 +1894,10 @@ class enrol_wallet_plugin extends enrol_plugin {
             'customint5'      => 0,
             'customint6'      => $config->newenrols,
             'customint7'      => 0,
+            'customchar1'     => '',
+            'customchar2'     => '',
             'customtext2'     => '',
+            'customtext4'     => '',
         ];
 
         if ($config->awardssite) {
@@ -1843,6 +1949,14 @@ class enrol_wallet_plugin extends enrol_plugin {
             $fields['customtext2'] = $fields['availabilityconditionsjson'];
         }
 
+        if (is_array($fields) && array_key_exists('customtext4_editor', $fields)) {
+            $editor = $fields['customtext4_editor'];
+            $fields['customtext4'] = is_array($editor) ? ($editor['text'] ?? '') : (string)$editor;
+        } else if (is_object($fields) && isset($fields->customtext4_editor)) {
+            $editor = $fields->customtext4_editor;
+            $fields->customtext4 = is_array($editor) ? ($editor['text'] ?? '') : (string)$editor;
+        }
+
         return parent::add_instance($course, $fields);
     }
 
@@ -1873,6 +1987,14 @@ class enrol_wallet_plugin extends enrol_plugin {
 
         if (!empty($data->availabilityconditionsjson)) {
             $data->customtext2 = $data->availabilityconditionsjson;
+        }
+
+        if (is_object($data) && isset($data->customtext4_editor)) {
+            $editor = $data->customtext4_editor;
+            $data->customtext4 = is_array($editor) ? ($editor['text'] ?? '') : (string)$editor;
+        } else if (is_array($data) && array_key_exists('customtext4_editor', $data)) {
+            $editor = $data['customtext4_editor'];
+            $data['customtext4'] = is_array($editor) ? ($editor['text'] ?? '') : (string)$editor;
         }
 
         // Add previous value of newenrols if disabled.
