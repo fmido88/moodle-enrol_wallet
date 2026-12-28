@@ -346,6 +346,20 @@ class settings {
             $fallbackoptions
         ));
 
+        $page->add(new admin_setting_configcheckbox(
+            'enrol_wallet/geotrustproxyheaders',
+            get_string('geotrustproxyheaders', 'enrol_wallet'),
+            get_string('geotrustproxyheaders_desc', 'enrol_wallet'),
+            0
+        ));
+
+        $page->add(new admin_setting_configcheckbox(
+            'enrol_wallet/geoexternaliplookup',
+            get_string('geoexternaliplookup', 'enrol_wallet'),
+            get_string('geoexternaliplookup_desc', 'enrol_wallet'),
+            0
+        ));
+
         // Enable or disable unenrol self.
         $page->add(new admin_setting_configcheckbox(
             'enrol_wallet/unenrolselfenabled',

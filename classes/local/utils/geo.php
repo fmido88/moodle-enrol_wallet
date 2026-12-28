@@ -112,59 +112,68 @@ class geo {
             return $SESSION->wallet_selected_country;
         }
 
-        // 3. Cloudflare header (instant 0ms edge detection).
-        if (!empty($_SERVER['HTTP_CF_IPCOUNTRY'])) {
+        $config = \enrol_wallet\local\config::make();
+        $trustproxy = !empty($config->geotrustproxyheaders);
+
+        // 3. Trusted reverse-proxy / CDN GeoIP HTTP headers (only when explicitly enabled by admin).
+        if ($trustproxy && !empty($_SERVER['HTTP_CF_IPCOUNTRY'])) {
             $cfcountry = strtoupper(trim($_SERVER['HTTP_CF_IPCOUNTRY']));
             if (strlen($cfcountry) === 2 && !in_array($cfcountry, ['XX', 'T1'], true)) {
                 return $cfcountry;
             }
         }
 
-        // 4. Standard server / proxy GeoIP headers.
-        $proxyheaders = ['HTTP_X_COUNTRY_CODE', 'GEOIP_COUNTRY_CODE', 'HTTP_GEOIP_COUNTRY_CODE', 'HTTP_X_GEOIP_COUNTRY'];
-        foreach ($proxyheaders as $header) {
-            if (!empty($_SERVER[$header])) {
-                $code = strtoupper(trim($_SERVER[$header]));
-                if (strlen($code) === 2) {
-                    return $code;
+        // 4. Web server module GeoIP env var (not spoofable via HTTP headers).
+        if (!empty($_SERVER['GEOIP_COUNTRY_CODE'])) {
+            $code = strtoupper(trim($_SERVER['GEOIP_COUNTRY_CODE']));
+            if (strlen($code) === 2) {
+                return $code;
+            }
+        }
+
+        // Additional proxy HTTP headers only when trusted proxy headers are explicitly enabled.
+        if ($trustproxy) {
+            $proxyheaders = ['HTTP_X_COUNTRY_CODE', 'HTTP_GEOIP_COUNTRY_CODE', 'HTTP_X_GEOIP_COUNTRY'];
+            foreach ($proxyheaders as $header) {
+                if (!empty($_SERVER[$header])) {
+                    $code = strtoupper(trim($_SERVER[$header]));
+                    if (strlen($code) === 2) {
+                        return $code;
+                    }
                 }
             }
         }
 
-        // 5. Logged-in Moodle user profile country.
-        if (!empty($USER->country) && strlen($USER->country) === 2) {
-            return strtoupper(trim($USER->country));
-        }
-
-        // 6. Cached IP lookup in session.
+        // 5. Cached IP lookup in session.
         if (!empty($SESSION->wallet_geo_detected)) {
             return $SESSION->wallet_geo_detected;
         }
 
-        // 7. Fast IP geolocation lookup (fallback for non-Cloudflare environments).
-        $clientip = self::get_client_ip();
-        if (!empty($clientip) && !in_array($clientip, ['127.0.0.1', '::1', 'unknown'], true) && !self::is_private_ip($clientip)) {
-            $country = self::lookup_ip_country($clientip);
-            if (!empty($country)) {
-                $SESSION->wallet_geo_detected = $country;
-                return $country;
+        // 6. Optional external HTTPS IP geolocation lookup (disabled by default for privacy & latency).
+        if (!empty($config->geoexternaliplookup)) {
+            $clientip = self::get_client_ip();
+            if (!empty($clientip) && !in_array($clientip, ['127.0.0.1', '::1', 'unknown'], true) && !self::is_private_ip($clientip)) {
+                $country = self::lookup_ip_country($clientip);
+                if (!empty($country)) {
+                    $SESSION->wallet_geo_detected = $country;
+                    return $country;
+                }
             }
         }
 
-        // 8. Timezone heuristic (essential for localhost / private IP development).
+        // 7. Timezone heuristic (essential for localhost / private IP development).
         $tzcountry = self::country_from_timezone($USER->timezone ?? null);
         if (!empty($tzcountry)) {
             return $tzcountry;
         }
 
-        // 9. Browser Accept-Language header heuristic.
+        // 8. Browser Accept-Language header heuristic.
         $langcountry = self::country_from_accept_language();
         if (!empty($langcountry)) {
             return $langcountry;
         }
 
-        // 10. Configured default fallback region (defaults to Egypt for local testing).
-        $config = \enrol_wallet\local\config::make();
+        // 9. Configured default fallback region (defaults to Egypt for local testing).
         if (!empty($config->defaultfallbackregion)) {
             return strtoupper(trim($config->defaultfallbackregion));
         }
@@ -173,21 +182,102 @@ class geo {
     }
 
     /**
-     * Extract real client IP, inspecting common reverse proxy headers.
+     * Resolve the active region and filtered instances for a course (single source of truth).
+     *
+     * @param  array     $instances Enabled wallet enrolment instances for the course.
+     * @param  ?\context $context   Course context.
+     * @return array{activeregion: string, displayinstances: array, instancesbyregion: array, availableregions: array}
+     */
+    public static function resolve_course_region(array $instances, ?\context $context = null): array {
+        $config = \enrol_wallet\local\config::make();
+        $enablegeopricing = !isset($config->enablegeopricing) || !empty($config->enablegeopricing);
+
+        $instancesbyregion = [];
+        foreach ($instances as $inst) {
+            $meta = self::unpack_card_meta($inst->customchar1 ?? '');
+            $reg = $meta['region'] ?? self::REGION_GLOBAL;
+            $instancesbyregion[$reg][] = $inst;
+        }
+
+        $availableregions = array_keys($instancesbyregion);
+        $displayinstances = $instances;
+        $activeregion = self::REGION_GLOBAL;
+
+        if ($enablegeopricing && !empty($instances)) {
+            $usercountry = self::get_user_country($context);
+            $activeregion = self::get_region_for_country($usercountry);
+
+            if (!empty($instancesbyregion[$activeregion])) {
+                $displayinstances = $instancesbyregion[$activeregion];
+            } else if (!empty($instancesbyregion[self::REGION_GLOBAL])) {
+                $displayinstances = $instancesbyregion[self::REGION_GLOBAL];
+                $activeregion = self::REGION_GLOBAL;
+            } else {
+                $defaultreg = $config->defaultfallbackregion ?? self::REGION_EGYPT;
+                if (!empty($instancesbyregion[$defaultreg])) {
+                    $displayinstances = $instancesbyregion[$defaultreg];
+                    $activeregion = $defaultreg;
+                } else {
+                    $displayinstances = $instances;
+                }
+            }
+        }
+
+        return [
+            'activeregion' => $activeregion,
+            'displayinstances' => $displayinstances,
+            'instancesbyregion' => $instancesbyregion,
+            'availableregions' => $availableregions,
+        ];
+    }
+
+    /**
+     * Check whether a specific wallet enrolment instance is allowed for the current user's region.
+     *
+     * @param  \stdClass $instance        Instance to check.
+     * @param  array     $courseinstances All enabled wallet enrolment instances in the course.
+     * @param  ?\context $context         Course context.
+     * @return bool
+     */
+    public static function is_instance_allowed_for_user(\stdClass $instance, array $courseinstances, ?\context $context = null): bool {
+        $config = \enrol_wallet\local\config::make();
+        $enablegeopricing = !isset($config->enablegeopricing) || !empty($config->enablegeopricing);
+        if (!$enablegeopricing) {
+            return true;
+        }
+
+        $resolved = self::resolve_course_region($courseinstances, $context);
+        $meta = self::unpack_card_meta($instance->customchar1 ?? '');
+        $instregion = $meta['region'] ?? self::REGION_GLOBAL;
+
+        foreach ($resolved['displayinstances'] as $allowed) {
+            if ((int)$allowed->id === (int)$instance->id) {
+                return true;
+            }
+        }
+
+        return ($instregion === $resolved['activeregion']);
+    }
+
+    /**
+     * Extract real client IP. Only inspects reverse-proxy headers when explicitly trusted by admin.
      *
      * @return string
      */
     public static function get_client_ip(): string {
-        $headers = ['HTTP_CF_CONNECTING_IP', 'HTTP_X_REAL_IP', 'HTTP_X_FORWARDED_FOR'];
-        foreach ($headers as $header) {
-            if (!empty($_SERVER[$header])) {
-                $raw = trim($_SERVER[$header]);
-                if (str_contains($raw, ',')) {
-                    $parts = explode(',', $raw);
-                    $raw = trim($parts[0]);
-                }
-                if (filter_var($raw, FILTER_VALIDATE_IP)) {
-                    return $raw;
+        $config = \enrol_wallet\local\config::make();
+        if (!empty($config->geotrustproxyheaders)) {
+            $headers = ['HTTP_CF_CONNECTING_IP', 'HTTP_X_REAL_IP', 'HTTP_X_FORWARDED_FOR'];
+            foreach ($headers as $header) {
+                if (!empty($_SERVER[$header])) {
+                    $raw = trim($_SERVER[$header]);
+                    if (str_contains($raw, ',')) {
+                        $parts = explode(',', $raw);
+                        $raw = trim($parts[0]);
+                    }
+                    if (filter_var($raw, FILTER_VALIDATE_IP)) {
+                        return $raw;
+                    }
                 }
             }
         }
@@ -340,20 +430,22 @@ class geo {
     }
 
     /**
-     * Fast non-blocking lookup for IP country using cURL with short timeout.
+     * Fast HTTPS lookup for IP country using cURL with short timeout and SSL verification.
      *
      * @param string $ip
      * @return string 2-letter country code or ''
      */
     private static function lookup_ip_country(string $ip): string {
-        if (!function_exists('curl_init')) {
+        if (!function_exists('curl_init') || !filter_var($ip, FILTER_VALIDATE_IP)) {
             return '';
         }
 
-        $ch = curl_init("http://ip-api.com/json/{$ip}?fields=countryCode");
+        $ch = curl_init('https://ipwho.is/' . rawurlencode($ip));
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 1);
         curl_setopt($ch, CURLOPT_TIMEOUT, 2);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
         curl_setopt($ch, CURLOPT_USERAGENT, 'Moodle-enrol_wallet');
         $response = curl_exec($ch);
         $httpcode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -361,8 +453,8 @@ class geo {
 
         if ($httpcode === 200 && !empty($response)) {
             $data = json_decode($response, true);
-            if (!empty($data['countryCode']) && strlen($data['countryCode']) === 2) {
-                return strtoupper(trim($data['countryCode']));
+            if (!empty($data['success']) && !empty($data['country_code']) && strlen($data['country_code']) === 2) {
+                return strtoupper(trim($data['country_code']));
             }
         }
 

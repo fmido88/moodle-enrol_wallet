@@ -123,6 +123,12 @@ class provider implements consumer_provider, \core_privacy\local\request\user_pr
             ], 'privacy:metadata:wordpress');
         }
 
+        if (!empty(config::make()->geoexternaliplookup)) {
+            $collection->add_external_location_link('geo_ip_lookup', [
+                'ipaddress' => 'privacy:metadata:geo_ip_lookup:ipaddress',
+            ], 'privacy:metadata:geo_ip_lookup');
+        }
+
         return $collection;
     }
 

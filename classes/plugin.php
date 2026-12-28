@@ -850,40 +850,11 @@ class enrol_wallet_plugin extends enrol_plugin {
         $config = config::make();
         $coursecontext = \context_course::instance($courseid);
 
-        // Regional filtering & country detection.
-        $enablegeopricing = !isset($config->enablegeopricing) || !empty($config->enablegeopricing);
-
-        $instancesbyregion = [];
-        foreach ($instances as $inst) {
-            $meta = \enrol_wallet\local\utils\geo::unpack_card_meta($inst->customchar1 ?? '');
-            $reg = $meta['region'] ?? \enrol_wallet\local\utils\geo::REGION_GLOBAL;
-            $instancesbyregion[$reg][] = $inst;
-        }
-
-        $availableregions = array_keys($instancesbyregion);
-        $displayinstances = $instances;
-        $activeregion = \enrol_wallet\local\utils\geo::REGION_GLOBAL;
-
-        if ($enablegeopricing) {
-            $usercountry = \enrol_wallet\local\utils\geo::get_user_country($coursecontext);
-            $activeregion = \enrol_wallet\local\utils\geo::get_region_for_country($usercountry);
-
-            if (!empty($instancesbyregion[$activeregion])) {
-                $displayinstances = $instancesbyregion[$activeregion];
-            } else if (!empty($instancesbyregion[\enrol_wallet\local\utils\geo::REGION_GLOBAL])) {
-                $displayinstances = $instancesbyregion[\enrol_wallet\local\utils\geo::REGION_GLOBAL];
-                $activeregion = \enrol_wallet\local\utils\geo::REGION_GLOBAL;
-            } else {
-                // If neither detected nor global exist, check default fallback region.
-                $defaultreg = $config->defaultfallbackregion ?? \enrol_wallet\local\utils\geo::REGION_EGYPT;
-                if (!empty($instancesbyregion[$defaultreg])) {
-                    $displayinstances = $instancesbyregion[$defaultreg];
-                    $activeregion = $defaultreg;
-                } else {
-                    $displayinstances = $instances;
-                }
-            }
-        }
+        // Regional filtering & country detection (single source of truth shared with can_self_enrol).
+        $resolved = \enrol_wallet\local\utils\geo::resolve_course_region($instances, $coursecontext);
+        $displayinstances = $resolved['displayinstances'];
+        $availableregions = $resolved['availableregions'];
+        $activeregion = $resolved['activeregion'];
 
         // Build region switcher items only if user has permission and multiple regions exist.
         $regionswitcher = [];
@@ -926,7 +897,26 @@ class enrol_wallet_plugin extends enrol_plugin {
             default => 'col-12 col-md-6 col-lg-3',
         };
 
-        $defaultcolor = !empty($config->pricingtabledefaultcolor) ? $config->pricingtabledefaultcolor : '#0d6efd';
+        $defaultcolor = trim($config->pricingtabledefaultcolor ?? '');
+        if (preg_match('/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/', $defaultcolor) !== 1) {
+            $defaultcolor = '#0d6efd';
+        }
+
+        // Pre-fetch course and current user's enrolments in bulk (zero N+1 queries).
+        $course = get_course($courseid);
+        $coursename = format_string($course->fullname, true, ['context' => $coursecontext]);
+        $enrolledids = [];
+        if (!empty($displayinstances) && !empty($USER->id) && isloggedin() && !isguestuser()) {
+            $displayids = array_map(fn($i) => (int)$i->id, $displayinstances);
+            [$insql, $inparams] = $DB->get_in_or_equal($displayids, SQL_PARAMS_NAMED, 'enrol');
+            $inparams['userid'] = $USER->id;
+            $enrolledids = array_flip($DB->get_fieldset_select(
+                'user_enrolments',
+                'enrolid',
+                "userid = :userid AND enrolid $insql",
+                $inparams
+            ));
+        }
 
         foreach ($displayinstances as $inst) {
             $helper = $this->get_helper($inst, $USER->id);
@@ -997,16 +987,16 @@ class enrol_wallet_plugin extends enrol_plugin {
             // Badge & Color.
             $meta = \enrol_wallet\local\utils\geo::unpack_card_meta($helper->customchar1 ?? '');
             $badge = trim($helper->customchar2 ?? '');
-            $accentcolor = !empty($meta['color']) ? trim($meta['color']) : $defaultcolor;
+            $rawcolor = trim($meta['color'] ?? '');
+            $accentcolor = (preg_match('/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/', $rawcolor) === 1)
+                ? $rawcolor
+                : $defaultcolor;
             $cardregion = $meta['region'] ?? \enrol_wallet\local\utils\geo::REGION_GLOBAL;
 
-            $isfeatured = !empty($badge) || !empty($meta['color']);
+            $isfeatured = !empty($badge) || !empty($rawcolor);
 
-            // Enrolment & payment status.
-            $isenrolled = false;
-            if ($DB->record_exists('user_enrolments', ['userid' => $USER->id, 'enrolid' => $helper->id])) {
-                $isenrolled = true;
-            }
+            // Enrolment & payment status (looked up from pre-fetched map).
+            $isenrolled = isset($enrolledids[$helper->id]);
 
             $canenrolbalance = ($enrolstatus === true && !$isenrolled);
             $candirectpay = false;
@@ -1027,8 +1017,7 @@ class enrol_wallet_plugin extends enrol_plugin {
                         $paymentitemid = $paymentitem->get('id');
                         $paymentcost = \core_payment\helper::get_cost_as_string($costtopay, $helper->currency);
                         $paymentsuccessurl = \enrol_wallet\payment\service_provider::get_success_url('wallet', $helper->id)->out(false);
-                        $course = get_course($courseid);
-                        $paymentdescription = get_string('purchasedescription', 'enrol_wallet', format_string($course->fullname, true));
+                        $paymentdescription = get_string('purchasedescription', 'enrol_wallet', $coursename);
                     }
                 }
             }
@@ -1143,6 +1132,24 @@ class enrol_wallet_plugin extends enrol_plugin {
 
             if (auth_parent_is_parent($USER)) {
                 return get_string('canntenrol', 'enrol_wallet');
+            }
+        }
+
+        // Enforce regional pricing eligibility during self-enrolment and confirmation (not just visually).
+        $config = config::make();
+        $enablegeopricing = !isset($config->enablegeopricing) || !empty($config->enablegeopricing);
+        if ($enablegeopricing && ($checkuserenrolment === false || !empty($instance->customchar1))) {
+            $courseinstances = $DB->get_records(
+                'enrol',
+                ['courseid' => $instance->courseid, 'enrol' => 'wallet', 'status' => ENROL_INSTANCE_ENABLED],
+                'sortorder ASC, id ASC'
+            );
+            $coursecontext = context_course::instance($instance->courseid);
+            if (
+                !empty($courseinstances)
+                && !\enrol_wallet\local\utils\geo::is_instance_allowed_for_user($instance, $courseinstances, $coursecontext)
+            ) {
+                return get_string('regionnotallowed', 'enrol_wallet');
             }
         }
 

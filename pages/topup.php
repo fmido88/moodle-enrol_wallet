@@ -50,10 +50,7 @@ $category = optional_param('category', 0, PARAM_INT);
 $return = optional_param('return', '', PARAM_LOCALURL);
 
 require_login(null, false);
-
-if (!empty($_POST)) {
-    require_sesskey();
-}
+require_sesskey();
 
 // If accessed without a valid positive amount, redirect back to the top-up form tab.
 if ($val <= 0) {
