@@ -42,6 +42,7 @@ use stdClass;
  * @property string $defaultenrol
  * @property string $discount_behavior
  * @property string $discount_field
+ * @property string $enablepricingtable        If pricing table view is enabled on enrolment page (bool).
  * @property string $enablerefund
  * @property string $enrolperiod
  * @property string $expiredaction
@@ -50,6 +51,7 @@ use stdClass;
  * @property string $expirynotifylast
  * @property string $expirythreshold
  * @property string $frontpageoffers
+ * @property string $hidecheaperinstances      If cheaper instances should hide more expensive ones (bool).
  * @property string $longtimenosee
  * @property string $lowbalancenotice
  * @property string $maxenrolled
@@ -64,6 +66,9 @@ use stdClass;
  * @property string $noticecondition
  * @property string $offers_nav                Add offers to main navigation bar (bool).
  * @property string $paymentaccount            Payment account id used to topup the wallet (int).
+ * @property string $pricingtabledefaultcolor  Default accent color for pricing cards.
+ * @property string $pricingtablesubtitle      Custom subtitle for pricing table section.
+ * @property string $pricingtabletitle         Custom title for pricing table section.
  * @property string $referral_amount
  * @property string $referral_enabled
  * @property string $referral_max
@@ -77,6 +82,7 @@ use stdClass;
  * @property string $roleid
  * @property string $sendcoursewelcomemessage
  * @property string $showprice
+ * @property string $showwalletbalance         Whether to show user balance on pricing cards (bool).
  * @property string $status
  * @property string $tellermen
  * @property string $transfer_enabled

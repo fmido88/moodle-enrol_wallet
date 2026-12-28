@@ -231,3 +231,182 @@
     width: 100%;
     height: 22rem;
 }
+
+/* Responsive pricing cards table (optional, disabled by default). */
+.wallet-pricing-wrapper {
+    width: 100%;
+    margin-inline: auto;
+}
+
+@media (min-width: 992px) {
+    body#page-enrol-index #region-main .col-md-6.offset-md-3:has(.wallet-pricing-wrapper),
+    body#page-enrol-index #region-main .col-xl-6.offset-xl-3:has(.wallet-pricing-wrapper) {
+        width: 100% !important;
+        max-width: 1140px !important;
+        margin-inline: auto !important;
+        flex: 0 0 100% !important;
+    }
+}
+
+.wallet-pricing-card {
+    background: #fff;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 18px !important;
+    transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+    overflow: hidden;
+}
+
+.wallet-pricing-card:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 16px 36px rgb(0 0 0 / 9%) !important;
+    border-color: var(--card-accent-color, #0d6efd) !important;
+}
+
+.wallet-pricing-card.is-featured {
+    border: 2px solid var(--card-accent-color, #6f42c1) !important;
+    box-shadow: 0 12px 30px rgb(111 66 193 / 15%) !important;
+}
+
+.wallet-card-featured-bar {
+    letter-spacing: 0.8px;
+    font-size: 0.78rem;
+    z-index: 2;
+}
+
+.wallet-card-badge {
+    font-size: 0.8rem;
+    letter-spacing: 0.5px;
+    z-index: 2;
+    box-shadow: 0 4px 10px rgb(0 0 0 / 15%);
+}
+
+.wallet-pricing-cost .display-5 {
+    letter-spacing: -1px;
+    font-size: 2.5rem;
+    font-weight: 800;
+}
+
+.wallet-pricing-card .card-action-wrap .btn {
+    font-size: 0.95rem;
+    padding: 0.65rem 1rem;
+    transition: all 0.2s ease;
+}
+
+.wallet-pricing-card .card-action-wrap .btn-dark {
+    background-color: #1e293b;
+    border-color: #1e293b;
+}
+
+.wallet-pricing-card .card-action-wrap .btn-dark:hover {
+    background-color: #0f172a;
+    border-color: #0f172a;
+}
+
+.wallet-pricing-features-wrap {
+    font-size: 0.92rem;
+    color: #475569;
+}
+
+.wallet-pricing-features-wrap ul {
+    list-style: none !important;
+    padding-inline: 0 !important;
+    margin-bottom: 0 !important;
+}
+
+.wallet-pricing-features-wrap ul li {
+    position: relative;
+    padding-inline-start: 28px;
+    padding-block: 6px;
+    line-height: 1.5;
+    list-style: none !important;
+}
+
+.wallet-pricing-features-wrap ul li::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: 0;
+    top: 8px;
+    width: 18px;
+    height: 18px;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: contain;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%2310b981'%3E%3Cpath fill-rule='evenodd' d='M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z' clip-rule='evenodd'/%3E%3C/svg%3E");
+}
+
+.wallet-pricing-features-wrap ul li.is-disabled,
+.wallet-pricing-features-wrap ul li del {
+    opacity: 0.55;
+    text-decoration: line-through;
+}
+
+.wallet-pricing-features-wrap ul li.is-disabled::before {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%2394a3b8'%3E%3Cpath fill-rule='evenodd' d='M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z' clip-rule='evenodd'/%3E%3C/svg%3E");
+}
+
+.wallet-pricing-balance-badge {
+    font-size: 0.9rem;
+}
+
+/* Dark mode compatibility. */
+[data-bs-theme="dark"] .wallet-pricing-card,
+[data-theme="dark"] .wallet-pricing-card,
+html.theme-dark .wallet-pricing-card,
+body.dark-mode .wallet-pricing-card,
+.theme-dark .wallet-pricing-card {
+    background: #16171d !important;
+    border-color: rgb(255 255 255 / 12%) !important;
+}
+
+[data-bs-theme="dark"] .wallet-pricing-card.is-featured,
+[data-theme="dark"] .wallet-pricing-card.is-featured,
+html.theme-dark .wallet-pricing-card.is-featured,
+body.dark-mode .wallet-pricing-card.is-featured,
+.theme-dark .wallet-pricing-card.is-featured {
+    border-color: var(--card-accent-color, #6f42c1) !important;
+    box-shadow: 0 0 32px rgb(111 66 193 / 30%) !important;
+}
+
+[data-bs-theme="dark"] .wallet-pricing-card .text-dark,
+[data-theme="dark"] .wallet-pricing-card .text-dark,
+html.theme-dark .wallet-pricing-card .text-dark,
+body.dark-mode .wallet-pricing-card .text-dark,
+.theme-dark .wallet-pricing-card .text-dark {
+    color: #fff !important;
+}
+
+[data-bs-theme="dark"] .wallet-pricing-features-wrap,
+[data-theme="dark"] .wallet-pricing-features-wrap,
+html.theme-dark .wallet-pricing-features-wrap,
+body.dark-mode .wallet-pricing-features-wrap,
+.theme-dark .wallet-pricing-features-wrap {
+    color: #cbd5e1 !important;
+}
+
+[data-bs-theme="dark"] .wallet-pricing-card .card-action-wrap .btn-dark,
+[data-theme="dark"] .wallet-pricing-card .card-action-wrap .btn-dark,
+html.theme-dark .wallet-pricing-card .card-action-wrap .btn-dark,
+body.dark-mode .wallet-pricing-card .card-action-wrap .btn-dark,
+.theme-dark .wallet-pricing-card .card-action-wrap .btn-dark {
+    background-color: #262a36 !important;
+    border-color: rgb(255 255 255 / 15%) !important;
+    color: #fff !important;
+}
+
+[data-bs-theme="dark"] .wallet-pricing-card .card-action-wrap .btn-dark:hover,
+[data-theme="dark"] .wallet-pricing-card .card-action-wrap .btn-dark:hover,
+html.theme-dark .wallet-pricing-card .card-action-wrap .btn-dark:hover,
+body.dark-mode .wallet-pricing-card .card-action-wrap .btn-dark:hover,
+.theme-dark .wallet-pricing-card .card-action-wrap .btn-dark:hover {
+    background-color: #313747 !important;
+}
+
+[data-bs-theme="dark"] .wallet-pricing-balance-badge,
+[data-theme="dark"] .wallet-pricing-balance-badge,
+html.theme-dark .wallet-pricing-balance-badge,
+body.dark-mode .wallet-pricing-balance-badge,
+.theme-dark .wallet-pricing-balance-badge {
+    background: #16171d !important;
+    border-color: rgb(255 255 255 / 12%) !important;
+    color: #cbd5e1 !important;
+}
